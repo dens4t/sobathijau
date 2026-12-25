@@ -1,5 +1,5 @@
 import React from 'react';
-import { Leaf, FileText, Search, Map, Globe } from 'lucide-react';
+import { Leaf, FileText, Search, Map, Globe, Bot } from 'lucide-react';
 
 interface BottomNavProps {
   activeTab: string;
@@ -13,16 +13,13 @@ interface Item {
   Icon: React.ComponentType<{ className?: string }>;
 }
 
-const LEFT: Item[] = [
+const ITEMS: Item[] = [
   { key: 'beranda', label: 'Beranda', Icon: Leaf },
+  { key: 'layanan', label: 'Layanan', Icon: FileText },
   { key: 'lacak', label: 'Lacak', Icon: Search },
-];
-
-const CENTER: Item = { key: 'layanan', label: 'Layanan', Icon: FileText };
-
-const RIGHT: Item[] = [
   { key: 'peta', label: 'Peta', Icon: Map },
   { key: 'jejaring', label: 'Jejaring', Icon: Globe },
+  { key: 'asisten', label: 'Asisten', Icon: Bot },
 ];
 
 const RegularButton: React.FC<{ item: Item; active: boolean; onClick: () => void }> = ({ item, active, onClick }) => {
@@ -56,38 +53,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, changeTab, spea
       id="bottom-navigation-bar"
       aria-label="Navigasi utama"
     >
-      <div className="relative">
-        {/* Slot grid: 2 kiri, 1 kosong (di bawah FAB), 2 kanan — simetris */}
-        <div className="grid grid-cols-5">
-          {LEFT.map(item => (
+      <div className="grid grid-cols-6">
+          {ITEMS.map(item => (
             <RegularButton key={item.key} item={item} active={activeTab === item.key} onClick={() => open(item.key, item.label)} />
           ))}
-          <div aria-hidden="true" />
-          {RIGHT.map(item => (
-            <RegularButton key={item.key} item={item} active={activeTab === item.key} onClick={() => open(item.key, item.label)} />
-          ))}
-        </div>
-
-        {/* Center FAB — Layanan */}
-        <button
-          onClick={() => open(CENTER.key, CENTER.label)}
-          className="absolute left-1/2 -translate-x-1/2 -top-6 flex flex-col items-center gap-0.5 select-none"
-          aria-current={activeTab === CENTER.key ? 'page' : undefined}
-          aria-label="Layanan"
-        >
-          <span
-            className={`w-14 h-14 rounded-full flex items-center justify-center border-4 border-white dark:border-[#1C1917] shadow-lg transition active:scale-95 ${
-              activeTab === CENTER.key
-                ? 'bg-[#2D6A4F] text-emerald-200'
-                : 'bg-[#1B4332] text-white'
-            }`}
-          >
-            <CENTER.Icon className="w-7 h-7 text-emerald-100" />
-          </span>
-          <span className={`text-[9px] font-bold ${activeTab === CENTER.key ? 'text-[#1B4332] dark:text-emerald-400' : 'text-gray-400 dark:text-stone-500'}`}>
-            {CENTER.label}
-          </span>
-        </button>
       </div>
     </nav>
   );

@@ -241,7 +241,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
             </div>
 
             {/* Categories scroll menu */}
-            <div className="flex overflow-x-auto gap-1 w-full md:w-auto pb-1 scrollbar-none" id="categories-tabs">
+            <div className="flex flex-wrap gap-2 w-full md:w-auto" id="categories-tabs" aria-label="Filter kategori layanan">
               {categories.map(cat => (
                 <button
                   key={cat}
@@ -264,10 +264,11 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
           {/* Grid of service cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4" id="services-cards-grid">
             {filteredServices.map(service => (
-              <div
+              <button
+                type="button"
                 key={service.id}
                 onClick={() => selectService(service)}
-                className="bg-white dark:bg-stone-900 p-5 rounded-2xl border border-slate-100 dark:border-stone-850 shadow-sm cursor-pointer card-hover text-left flex gap-4 pointer-events-auto"
+                className="group w-full bg-white dark:bg-stone-900 p-5 rounded-2xl border border-slate-100 dark:border-stone-850 shadow-sm cursor-pointer card-hover text-left flex gap-4 pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
                 id={`service-card-${service.id}`}
               >
                 <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-stone-800 flex items-center justify-center shrink-0 border border-emerald-100 dark:border-stone-800">
@@ -291,14 +292,14 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
                       </span>
                     )}
                   </div>
-                  <h4 className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-700 truncate">
+                  <h4 className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-emerald-700 line-clamp-2 leading-snug">
                     {service.name}
                   </h4>
                   <p className="text-[10px] text-slate-400 dark:text-stone-500 line-clamp-2 leading-relaxed">
                     {service.description}
                   </p>
                 </div>
-              </div>
+              </button>
             ))}
 
             {filteredServices.length === 0 && (
@@ -490,7 +491,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
               {/* Unggah Lampiran — nyata, tersimpan di server */}
               <div className="space-y-1.5 border-t border-slate-100 dark:border-stone-800 pt-5">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300" htmlFor="real-file-uploader">
-                  Unggah Dokumen Lampiran Tambahan (PDF/KTP/Sertifikat Lahan)
+                  Unggah Dokumen Lampiran Tambahan
                 </label>
                 <div className="p-5 border-2 border-dashed border-emerald-100 dark:border-stone-800 rounded-2xl text-center bg-[#F9FBFA] dark:bg-stone-850 text-xs">
                   {uploadProgress !== null ? (
@@ -521,7 +522,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
                   ) : (
                     <div>
                       <p className="font-semibold text-slate-500">Pilih berkas dari perangkat Anda</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">Maksimal 5MB. Format PDF, PNG, JPEG, DOC/DOCX</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">Sertakan dokumen yang sesuai kebutuhan layanan. Maksimal 5MB, format PDF, PNG, JPEG, DOC/DOCX.</p>
                       <input
                         type="file"
                         id="real-file-uploader"

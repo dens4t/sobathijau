@@ -6,6 +6,11 @@ const call = async <T>(url: string, init?: RequestInit): Promise<T> => {
   const headers = { ...json, ...(init?.headers || {}) } as Record<string, string>;
   if (token()) headers['Authorization'] = `Bearer ${token()}`;
   const res = await fetch(`/api${url}`, { ...init, headers });
+  if (res.status === 401 && token() && url !== '/login') {
+    sessionStorage.removeItem('sh_admin_auth');
+    sessionStorage.removeItem('sh_admin_token');
+    if (window.location.pathname.startsWith('/admin')) window.location.replace('/admin/login');
+  }
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 };
@@ -24,6 +29,7 @@ export const api = {
   getActivityLogs: () => call<{ id: string; action: string; timestamp: string; iconType: string }[]>('/activity-logs'),
   getSubmissions: () => call<Submission[]>('/submissions'),
   login: (email: string, password: string) => call<{ token: string; name: string }>('/login', { method: 'POST', headers: json, body: JSON.stringify({ email, password }) }),
+  logout: () => call<{ ok: true }>('/logout', { method: 'POST' }),
   logActivity: (action: string, iconType?: string) => call<{ id: string; action: string; timestamp: string; iconType: string }>('/activity-logs', { method: 'POST', headers: json, body: JSON.stringify({ action, iconType }) }),
   askAssistant: (message: string) => call<{ text: string }>('/assistant', { method: 'POST', headers: json, body: JSON.stringify({ message }) }),
   addService: (service: ServiceTemplate) => call<ServiceTemplate>('/services', { method: 'POST', headers: json, body: JSON.stringify(service) }),

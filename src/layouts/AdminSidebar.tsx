@@ -65,6 +65,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ adminSubTab, goAdmin
 
   return (
     <aside
+      id="admin-sidebar"
       className={`fixed md:sticky top-0 bottom-0 left-0 z-50 h-screen bg-[#081C15] text-stone-100 flex flex-col shrink-0 border-r border-[#1B4332]/40 transition-all duration-300 shadow-2xl md:shadow-none
         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         ${isCollapsed ? 'md:w-16' : 'md:w-64'}
@@ -72,7 +73,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ adminSubTab, goAdmin
     >
       {/* ── Header ── */}
       <div className={`p-5 border-b border-[#1B4332]/30 flex flex-col items-center gap-2 relative shrink-0 ${isCollapsed ? 'md:p-3' : ''}`}>
-        <button onClick={() => setIsSidebarOpen(false)} className="absolute top-4 right-4 p-1.5 rounded-lg text-stone-400 hover:text-white bg-white/10 md:hidden">
+        <button onClick={() => setIsSidebarOpen(false)} className="absolute top-4 right-4 p-1.5 rounded-lg text-stone-400 hover:text-white bg-white/10 md:hidden" aria-label="Tutup menu admin">
           <X className="w-4 h-4" />
         </button>
         <div className={`rounded-xl bg-emerald-900/50 flex items-center justify-center overflow-hidden ${isCollapsed ? 'md:w-6 md:h-9' : 'w-10 h-[60px]'}`}>

@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class EnsureAdminToken
 {
@@ -13,7 +14,10 @@ final class EnsureAdminToken
     {
         $token = $request->bearerToken();
         $ok = is_string($token)
-            && \Illuminate\Support\Facades\DB::table('api_tokens')->where('token', $token)->exists();
+            && DB::table('api_tokens')
+                ->where('token', $token)
+                ->where('created_at', '>=', now()->subDays(30))
+                ->exists();
 
         abort_unless($ok, 401, 'Unauthorized.');
 

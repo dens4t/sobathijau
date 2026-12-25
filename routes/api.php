@@ -28,6 +28,8 @@ Route::get('/feed', [FeedController::class, 'index']);
 Route::post('/uploads', [UploadController::class, 'store'])->middleware('throttle:10,1');
 
 Route::middleware('auth.token')->group(function (): void {
+    Route::post('/logout', [AuthController::class, 'logout']);
+
     Route::get('/services', [ServiceController::class, 'index']);
     Route::post('/services', [ServiceController::class, 'store']);
     Route::put('/services/{id}', [ServiceController::class, 'update']);

@@ -5,7 +5,7 @@ Backend **Laravel** + frontend **React** (SPA di-serve dari Laravel).
 
 ## Stack
 
-- **Backend:** Laravel 12 + SQLite (Eloquent)
+- **Backend:** Laravel 13 + PHP 8.4+ + SQLite (Eloquent)
 - **Frontend:** React 19 + Vite + TypeScript + Tailwind CSS 4 + Zustand + Leaflet
 - **API:** REST JSON, kontrak identik dengan versi Express sebelumnya
 
@@ -101,4 +101,3 @@ META_IG_USER_ID=
 ```
 
 lalu `php artisan config:clear && php artisan cache:clear`. Feed IG otomatis muncul di beranda.
-

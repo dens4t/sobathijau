@@ -109,7 +109,7 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
         <div className="bg-white dark:bg-stone-900 p-8 rounded-2xl border border-emerald-100 dark:border-stone-800 text-slate-850 shadow-sm text-center mb-8">
         <h3 className="text-lg font-bold text-[#1B4332] dark:text-emerald-400 tracking-tight mb-2">Lacak Kemajuan Berkas Permohonan Pelayanan DLH</h3>
         <p className="text-xs text-slate-500 dark:text-stone-400 max-w-lg mx-auto mb-6">
-          Masukkan Kode Pelacakan Sobat Hijau yang Anda dapatkan saat pengiriman formulir elektronik (Contoh: SH-2026-08123 atau SH-2026-04981).
+          Masukkan kode pelacakan yang Anda terima setelah mengirim formulir. Format kode: SH-2026-XXXXX.
         </p>
 
         <form onSubmit={handleSearch} className="max-w-md mx-auto flex gap-2">
@@ -138,27 +138,6 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
           </p>
         )}
 
-        {/* Quick links to sample codes — hanya untuk admin/readonly (data penuh).
-            Guest tidak lagi menerima daftar ID agar tidak membocorkan kode berkas. */}
-        {submissions.length > 0 && (
-        <div className="mt-5 flex justify-center items-center gap-2 text-[10px] text-gray-400">
-          <span className="font-semibold">Rekomendasi Uji Coba Lacak:</span>
-          {submissions.slice(0, 3).map(sub => (
-            <button
-              key={sub.id}
-              onClick={() => {
-                setSearchCode(sub.id);
-                setFoundSubmission(sub);
-                setErrorMsg('');
-                onSpeak(`Memuat berkas tes ${sub.id}`);
-              }}
-              className="px-2 py-1 rounded bg-[#E5F5EB] hover:bg-emerald-100 text-[#1B4332] dark:bg-stone-800 dark:text-stone-300 border border-emerald-100 dark:border-stone-700 font-mono font-bold transition"
-            >
-              {sub.id}
-            </button>
-          ))}
-        </div>
-        )}
       </div>
       )}
 

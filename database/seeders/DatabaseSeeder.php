@@ -2,8 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\ActivityLog;
-use App\Models\AppNotification;
 use App\Models\AssistantQuestion;
 use App\Models\CarouselSlide;
 use App\Models\GeoCategory;
@@ -12,8 +10,8 @@ use App\Models\NetworkLink;
 use App\Models\ReplyTemplate;
 use App\Models\Service;
 use App\Models\SiteMetric;
-use App\Models\Submission;
 use App\Models\User;
+use App\Support\ReplyTemplates;
 use Illuminate\Database\Seeder;
 
 final class DatabaseSeeder extends Seeder
@@ -27,30 +25,26 @@ final class DatabaseSeeder extends Seeder
             SiteMetric::updateOrCreate(['key' => $row['key']], $row);
         }
         // Template balasan: selalu di-seed idempoten (updateOrCreate) agar DB lama ikut terisi.
-        foreach (\App\Support\ReplyTemplates::defaults() as $row) {
+        foreach (ReplyTemplates::defaults() as $row) {
             ReplyTemplate::updateOrCreate(['id' => $row['id']], $row);
         }
         // Pertanyaan asisten (FAQ): selalu di-seed idempoten agar DB lama ikut terisi.
         foreach ($this->assistantQuestions() as $row) {
             AssistantQuestion::updateOrCreate(['id' => $row['id']], $row);
         }
-        User::updateOrCreate(
-            ['email' => 'densat98@gmail.com'],
-            ['name' => 'Densat Admin', 'password' => bcrypt('deni1998')],
-        );
+        $adminEmail = config('sobat.admin_email');
+        $adminPassword = config('sobat.admin_password');
+        if (is_string($adminEmail) && $adminEmail !== '' && is_string($adminPassword) && $adminPassword !== '') {
+            User::updateOrCreate(
+                ['email' => $adminEmail],
+                ['name' => config('sobat.admin_name'), 'password' => $adminPassword],
+            );
+        }
 
         // Layanan: selalu di-seed idempoten (updateOrCreate) agar perubahan nama/
         // tautan redirect ikut ter-update di DB lama.
         foreach ($this->services() as $row) {
             Service::updateOrCreate(['id' => $row['id']], $row);
-        }
-
-        // Permohonan magang: seed awal SEKALI (hanya bila belum ada).
-        // Bila dihapus admin, tidak dibuat ulang.
-        if (! Submission::where('serviceId', 'magang')->exists()) {
-            foreach ($this->magangSubmissions() as $row) {
-                Submission::create($row);
-            }
         }
 
         // Master data (peta/kategori/jejaring): seed sekali pakai create().
@@ -101,7 +95,7 @@ final class DatabaseSeeder extends Seeder
                 'icon' => 'Droplet',
                 'description' => 'Pengujian kualitas sampel lingkungan (air bersih, air limbah, tanah, maupun tingkat kebisingan) di Laboratorium DLH.',
                 'externalUrl' => 'https://polis.pontianak.go.id/',
-                'externalNote' => 'Permohonan pengujian sampel dilayani melalui portal Pengelolaan Limbah dan ... — POLIS (Peta Online Limbah dan Sampah) Kota Pontianak. Anda akan diarahkan ke polis.pontianak.go.id untuk mengisi formulir permohonan pengujian secara resmi.',
+                'externalNote' => 'Permohonan pengujian sampel dilanjutkan melalui POLIS (Pontianak Laboratory Information System). Anda akan diarahkan ke polis.pontianak.go.id untuk mengisi formulir pengujian secara resmi.',
                 'isCustom' => false,
                 'createdAt' => '2026-02-10 09:30',
 
@@ -162,58 +156,6 @@ final class DatabaseSeeder extends Seeder
                     ['id' => 'tujuan_magang', 'label' => 'Tujuan & Bidang yang Diminati', 'type' => 'textarea', 'required' => false, 'placeholder' => 'Contoh: Mempelajari pengelolaan sampah dan laboratorium lingkungan'],
                 ],
             ],
-        ];
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    private function magangSubmissions(): array
-    {
-        $build = static fn (string $id, string $applicant, string $status, string $submittedAt, array $formData, ?string $note = null): array => [
-            'id' => $id,
-            'serviceId' => 'magang',
-            'serviceName' => 'Permohonan Magang / Praktik Kerja',
-            'applicantName' => $applicant,
-            'status' => $status,
-            'submittedAt' => $submittedAt,
-            'formData' => $formData,
-            'timeline' => $status === 'DIAJUKAN'
-                ? \App\Support\Timeline::build($submittedAt)
-                : \App\Support\Timeline::update(\App\Support\Timeline::build($submittedAt), $status, $note, $submittedAt),
-        ];
-
-        return [
-            $build('SH-MG-2026-001', 'Budi Santoso', 'SURVEY_TEKNIS', '2026-08-05 09:00', [
-                'nama_pemohon' => 'Budi Santoso',
-                'asal_institusi' => 'Universitas Tanjungpura',
-                'program_studi' => 'Teknik Lingkungan',
-                'durasi_magang' => '3 Bulan',
-                'tanggal_mulai' => '2026-09-01',
-                'tujuan_magang' => 'Mempelajari pengelolaan sampah kota dan praktik laboratorium lingkungan.',
-            ], 'Berkas lengkap, jadwal wawancara akan dihubungi.'),
-            $build('SH-MG-2026-002', 'Siti Nurhaliza', 'VERIFIKASI_ADMIN', '2026-08-07 10:30', [
-                'nama_pemohon' => 'Siti Nurhaliza',
-                'asal_institusi' => 'SMK Negeri 4 Pontianak',
-                'program_studi' => 'Kimia Analisis',
-                'durasi_magang' => '2 Bulan',
-                'tanggal_mulai' => '2026-09-14',
-                'tujuan_magang' => 'Praktik kerja laboratorium uji air dan limbah.',
-            ], 'Berkas diterima, sedang diverifikasi.'),
-            $build('SH-MG-2026-003', 'Ahmad Fauzi', 'DIAJUKAN', '2026-08-09 14:15', [
-                'nama_pemohon' => 'Ahmad Fauzi',
-                'asal_institusi' => 'Politeknik Negeri Pontianak',
-                'program_studi' => 'Teknologi Pengolahan Hasil Bumi',
-                'durasi_magang' => '6 Bulan',
-                'tanggal_mulai' => '2026-10-01',
-                'tujuan_magang' => 'Pengelolaan limbah padat dan program bank sampah.',
-            ]),
-            $build('SH-MG-2026-004', 'Dewi Lestari', 'DIAJUKAN', '2026-08-10 08:45', [
-                'nama_pemohon' => 'Dewi Lestari',
-                'asal_institusi' => 'Umum',
-                'program_studi' => '',
-                'durasi_magang' => '1 Bulan',
-                'tanggal_mulai' => '2026-08-24',
-                'tujuan_magang' => 'Belajar administrasi perkantoran dan layanan informasi lingkungan.',
-            ]),
         ];
     }
 
