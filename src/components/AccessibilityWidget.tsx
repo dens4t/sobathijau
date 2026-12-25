@@ -17,6 +17,7 @@ interface AccessibilityWidgetProps {
 }
 
 export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settings, onChange }) => {
+  const launcher = React.useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [showTooltip, setShowTooltip] = useState(() => {
     try {
@@ -37,6 +38,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
   }, [showTooltip]);
 
   const toggleOpen = () => {
+    if (isOpen) launcher.current?.focus();
     setIsOpen(!isOpen);
     speakNotification(isOpen ? "Fitur aksesibilitas ditutup" : "Fitur aksesibilitas dibuka. Silakan sesuaikan tampilan.");
   };
@@ -122,6 +124,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
 
       {/* Floating Button */}
       <button
+        ref={launcher}
         id="btn-accessibility"
         onClick={toggleOpen}
         className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all transform duration-300 ${
@@ -141,6 +144,9 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
         <div 
           onPointerDown={event => event.stopPropagation()}
           className="fixed z-[95] right-4 bottom-[max(6rem,env(safe-area-inset-bottom))] max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain bg-white dark:bg-stone-900 p-5 rounded-2xl shadow-2xl border border-emerald-100 dark:border-stone-800 w-[calc(100vw-2rem)] max-w-80 text-slate-800 dark:text-stone-100 transition-all transform duration-300 origin-bottom-right"
+          onKeyDown={event => {
+            if (event.key === 'Escape') toggleOpen();
+          }}
           id="accessibility-panel"
         >
           {/* Header */}
@@ -150,6 +156,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
               <h3 className="font-bold text-sm text-emerald-950 dark:text-emerald-100">Fitur Aksesibilitas</h3>
             </div>
             <button
+              autoFocus
               onClick={resetAll}
               className="text-xs flex items-center gap-1 text-slate-500 hover:text-emerald-800 dark:hover:text-amber-400 transition"
               id="btn-reset-accessibility"
