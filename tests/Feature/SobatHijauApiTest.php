@@ -574,8 +574,9 @@ final class SobatHijauApiTest extends TestCase
     {
         $data = ['id' => 'SH-RETRY', 'serviceId' => 'magang', 'serviceName' => 'Magang', 'applicantName' => 'Test'];
         $this->postJson('/api/submissions', $data)->assertCreated();
-        $this->postJson('/api/submissions', $data)->assertOk()->assertExactJson(['id' => 'SH-RETRY']);
-        $this->postJson('/api/submissions', $data + ['formData' => ['x' => 'changed']])->assertStatus(409);
+        $conflict = $this->postJson('/api/submissions', $data)->assertConflict()->json();
+        $this->postJson('/api/submissions', $data + ['formData' => ['x' => 'changed']])
+            ->assertConflict()->assertExactJson($conflict);
         $this->assertDatabaseCount('submissions', 1);
         $this->assertDatabaseCount('activity_logs', 1);
     }

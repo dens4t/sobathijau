@@ -30,7 +30,7 @@ final class SubmissionController extends ResourceController
             'submittedAt' => 'nullable|string',
         ]);
 
-        $sub = Submission::firstOrCreate(['id' => $data['id']], [
+        $sub = Submission::withoutGlobalScope('operational')->firstOrCreate(['id' => $data['id']], [
             'serviceId' => $data['serviceId'],
             'serviceName' => $data['serviceName'],
             'applicantName' => $data['applicantName'],
@@ -41,13 +41,8 @@ final class SubmissionController extends ResourceController
         ]);
 
         if (! $sub->wasRecentlyCreated) {
-            $sameRequest = $sub->serviceId === $data['serviceId']
-                && $sub->serviceName === $data['serviceName']
-                && $sub->applicantName === $data['applicantName']
-                && $sub->formData === ($data['formData'] ?? []);
-            abort_unless($sameRequest, 409, 'Kode sudah digunakan untuk pengajuan lain.');
-
-            return response()->json(['id' => $sub->id]);
+            // A tracking code alone cannot prove who sent the first request.
+            return response()->json(['message' => 'Kode sudah terdaftar. Periksa status melalui menu Lacak.'], 409);
         }
 
         ActivityLogger::log('Berkas masuk: '.$sub->id.' ('.$sub->serviceName.')', 'info');
