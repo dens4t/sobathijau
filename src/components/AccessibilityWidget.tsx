@@ -8,6 +8,8 @@ import { Accessibility, Volume2, VolumeX, Eye, ZoomIn, ZoomOut, RotateCcw, HelpC
 import { AccessibilitySettings } from '../types';
 import { DraggableFab } from './DraggableFab';
 
+const mobileNavigationInset = () => window.innerWidth < 768 ? 72 : 0;
+
 interface AccessibilityWidgetProps {
   settings: AccessibilitySettings;
   onChange: (settings: AccessibilitySettings) => void;
@@ -100,6 +102,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
     <DraggableFab
       storageKey="fab_akses_v1"
       defaultPos={() => ({ left: Math.max(0, window.innerWidth - 72), top: Math.max(0, window.innerHeight - 96) })}
+      bottomInset={mobileNavigationInset}
       id="accessibility-widget-container"
     >
       {/* Tooltip Promo */}
@@ -134,7 +137,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
       {/* Menu Modal */}
       {isOpen && (
         <div 
-          className="absolute right-0 bottom-16 bg-white dark:bg-stone-900 p-5 rounded-2xl shadow-2xl border border-emerald-100 dark:border-stone-800 w-80 text-slate-800 dark:text-stone-100 transition-all transform duration-300 origin-bottom-right"
+          className="absolute -right-3 bottom-16 bg-white dark:bg-stone-900 p-5 rounded-2xl shadow-2xl border border-emerald-100 dark:border-stone-800 w-[calc(100vw-2rem)] max-w-80 text-slate-800 dark:text-stone-100 transition-all transform duration-300 origin-bottom-right"
           id="accessibility-panel"
         >
           {/* Header */}
