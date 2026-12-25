@@ -102,3 +102,9 @@ META_IG_USER_ID=
 ```
 
 lalu `php artisan config:clear && php artisan cache:clear`. Feed IG otomatis muncul di beranda.
+
+### Cloudflare Workers Builds
+
+Wrangler menjalankan build Vite khusus saat `npx wrangler versions upload`. Aset SPA hanya memuat hasil build terbaru, logo, favicon dan robots.txt. Gunakan `npx wrangler versions upload --dry-run` untuk memeriksa build lokal.
+
+Laravel dan database tetap berjalan di server asal. Pada Worker Route untuk sobat.ura.web.id, permintaan API diteruskan ke origin Laravel. Untuk pratinjau Workers, isi variabel runtime `LARAVEL_ORIGIN` dengan origin HTTPS Laravel staging yang terpisah. Tanpa staging, pratinjau hanya memuat konten publik beranda dan pertanyaan asisten. Login, pelacakan dan pengiriman data memerlukan backend.
