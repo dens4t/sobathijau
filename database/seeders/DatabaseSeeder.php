@@ -34,11 +34,16 @@ final class DatabaseSeeder extends Seeder
         }
         $adminEmail = config('sobat.admin_email');
         $adminPassword = config('sobat.admin_password');
-        if (is_string($adminEmail) && $adminEmail !== '' && is_string($adminPassword) && $adminPassword !== '') {
-            User::updateOrCreate(
-                ['email' => $adminEmail],
-                ['name' => config('sobat.admin_name'), 'password' => $adminPassword],
-            );
+        $hasAdminCredentials = is_string($adminEmail) && $adminEmail !== ''
+            && is_string($adminPassword) && $adminPassword !== '';
+        if (! $hasAdminCredentials && ! app()->environment('testing') && ! User::exists()) {
+            throw new \RuntimeException('ADMIN_EMAIL dan ADMIN_PASSWORD wajib diisi sebelum menjalankan seeder pertama kali.');
+        }
+        if ($hasAdminCredentials) {
+            User::updateOrCreate(['email' => $adminEmail], [
+                'name' => config('sobat.admin_name'),
+                'password' => $adminPassword,
+            ]);
         }
 
         // Layanan: selalu di-seed idempoten (updateOrCreate) agar perubahan nama/

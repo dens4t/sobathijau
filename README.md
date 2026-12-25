@@ -38,6 +38,7 @@ tests/Feature/          # SobatHijauApiTest (bootstrap, CRUD, status, notifikasi
 composer install
 cp .env.example .env
 php artisan key:generate
+# Isi ADMIN_NAME, ADMIN_EMAIL, dan ADMIN_PASSWORD di .env
 php artisan migrate --seed
 
 # 2. Serve (API + SPA)
