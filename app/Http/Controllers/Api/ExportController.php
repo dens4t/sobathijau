@@ -83,7 +83,7 @@ final class ExportController extends Controller
 
         return $format === 'csv'
             ? $this->csvFromData($header, $data, "$name.csv")
-            : $this->xlsxFromData($header, $data, "$name.xlsx");
+            : $this->xlsxFromData($header, $data, $name);
     }
 
     private static function formValue(mixed $value): string

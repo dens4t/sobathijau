@@ -481,7 +481,9 @@ final class SobatHijauApiTest extends TestCase
         $this->assertStringContainsString('SH-MG-TEST-001', $csvDate);
 
         // XLSX valid (zip berisi sheet).
-        $bytes = $this->get('/api/export/submissions/xlsx')->getContent();
+        $response = $this->get('/api/export/submissions/xlsx')->assertOk();
+        $this->assertMatchesRegularExpression('/^attachment; filename="rekap-permohonan-[0-9-]+\.xlsx"$/', $response->headers->get('Content-Disposition'));
+        $bytes = $response->getContent();
         $tmp = tempnam(sys_get_temp_dir(), 'exp');
         file_put_contents($tmp, $bytes);
         $zip = new \ZipArchive;
