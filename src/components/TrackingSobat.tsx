@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { Search, ChevronRight, CheckCircle2, Circle, AlertCircle, FileText, Download, Briefcase, Calendar, ShieldCheck, Clock, QrCode } from 'lucide-react';
 import { Submission } from '../types';
-import { api } from '../lib/api';
+import { api, handleUnauthorizedResponse } from '../lib/api';
 
 interface TrackingSobatProps {
   submissions: Submission[];
@@ -334,6 +334,7 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
                                   const res = await fetch(`/api/uploads/${(value as { id: string }).id}`, {
                                     headers: token ? { Authorization: `Bearer ${token}` } : {},
                                   });
+                                  handleUnauthorizedResponse(res);
                                   if (!res.ok) throw new Error();
                                   const blob = await res.blob();
                                   const url = URL.createObjectURL(blob);
@@ -369,7 +370,7 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
         <div className="text-center p-12 bg-white dark:bg-stone-900 border border-slate-100 dark:border-stone-850 rounded-2xl shadow-sm text-slate-400">
           <Clock className="w-10 h-10 mx-auto text-slate-300 dark:text-stone-700 mb-2" />
           <p className="text-xs font-medium">Tidak ada rincian berkas yang dimuat.</p>
-          <p className="text-[10px] mt-1 max-w-xs mx-auto">Silakan cari kode di atas atau pilih salah satu kode tes cepat untuk melihat visualisasi status permohonan.</p>
+          <p className="text-[10px] mt-1 max-w-xs mx-auto">Masukkan kode pelacakan di atas untuk melihat status permohonan.</p>
         </div>
       )}
     </div>

@@ -142,6 +142,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handleExpiredSession = () => {
+      useStore.setState({ submissions: [], notifications: [], activityLogs: [] });
+      setIsAuthenticated(false);
+      if (window.location.pathname.startsWith('/admin')) window.location.replace('/admin/login');
+    };
+
+    window.addEventListener('sh:admin-session-expired', handleExpiredSession);
+    return () => window.removeEventListener('sh:admin-session-expired', handleExpiredSession);
+  }, []);
+
+  useEffect(() => {
     const readPath = () => {
       const pathname = window.location.pathname;
       setCurrentPath(pathname);

@@ -2,15 +2,20 @@ import { AppNotification, CarouselSlide, GeoCategory, GeoLocation, NetworkLink, 
 
 const json = { 'Content-Type': 'application/json' };
 const token = () => sessionStorage.getItem('sh_admin_token');
+
+export const handleUnauthorizedResponse = (response: Response): void => {
+  if (response.status !== 401 || !token()) return;
+
+  sessionStorage.removeItem('sh_admin_auth');
+  sessionStorage.removeItem('sh_admin_token');
+  window.dispatchEvent(new Event('sh:admin-session-expired'));
+};
+
 const call = async <T>(url: string, init?: RequestInit): Promise<T> => {
   const headers = { ...json, ...(init?.headers || {}) } as Record<string, string>;
   if (token()) headers['Authorization'] = `Bearer ${token()}`;
   const res = await fetch(`/api${url}`, { ...init, headers });
-  if (res.status === 401 && token() && url !== '/login') {
-    sessionStorage.removeItem('sh_admin_auth');
-    sessionStorage.removeItem('sh_admin_token');
-    if (window.location.pathname.startsWith('/admin')) window.location.replace('/admin/login');
-  }
+  if (url !== '/login') handleUnauthorizedResponse(res);
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 };
@@ -69,6 +74,7 @@ export const downloadSubmissionsExport = async (
   const res = await fetch(`/api/export/submissions/${format}${qs ? '?' + qs : ''}`, {
     headers: token() ? { Authorization: `Bearer ${token()}` } : {},
   });
+  handleUnauthorizedResponse(res);
   if (!res.ok) throw new Error(await res.text());
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') || '';
@@ -88,6 +94,7 @@ export const downloadExport = async (format: string, ids?: string[]): Promise<vo
   const res = await fetch(`/api/export/locations/${format}${params}`, {
     headers: token() ? { Authorization: `Bearer ${token()}` } : {},
   });
+  handleUnauthorizedResponse(res);
   if (!res.ok) throw new Error(await res.text());
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') || '';
