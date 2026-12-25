@@ -62,7 +62,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       {open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
           <motion.div
-            ref={dialogRef}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -70,6 +69,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
           />
           <motion.div
+            ref={dialogRef}
             initial={{ scale: 0.92, y: 16, opacity: 0 }}
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.92, y: 16, opacity: 0 }}
