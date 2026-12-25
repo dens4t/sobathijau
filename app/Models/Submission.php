@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 final class Submission extends Model
 {
@@ -23,13 +25,22 @@ final class Submission extends Model
 
     protected static function booted(): void
     {
+        // Exclude legacy fixtures from operational queries without removing stored records.
+        self::addGlobalScope('operational', static function (Builder $query): void {
+            $query->whereNot(static function (Builder $demo): void {
+                $demo->where('serviceId', 'magang')->whereIn('id', [
+                    'SH-MG-2026-001', 'SH-MG-2026-002', 'SH-MG-2026-003', 'SH-MG-2026-004',
+                ]);
+            });
+        });
+
         // Hapus notifikasi yatim + berkas lampiran saat berkas dihapus (data hygiene).
-        static::deleting(static function (Submission $sub): void {
-            \App\Models\AppNotification::where('submissionId', $sub->id)->delete();
+        self::deleting(static function (Submission $sub): void {
+            AppNotification::where('submissionId', $sub->id)->delete();
 
             $lampiran = is_array($sub->formData) ? ($sub->formData['lampiran'] ?? null) : null;
             if (is_array($lampiran) && isset($lampiran['id'])) {
-                $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                $disk = Storage::disk('local');
                 foreach ($disk->files('uploads') as $f) {
                     if (str_starts_with(basename($f), $lampiran['id'].'.')) {
                         $disk->delete($f);

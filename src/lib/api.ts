@@ -1,11 +1,21 @@
 import { AppNotification, CarouselSlide, GeoCategory, GeoLocation, NetworkLink, ReplyTemplate, ServiceTemplate, SiteMetric, Submission, SubmissionStatus } from '../types';
 
-const json = { 'Content-Type': 'application/json' };
+const json = { Accept: 'application/json', 'Content-Type': 'application/json' };
 const token = () => sessionStorage.getItem('sh_admin_token');
+
+export const handleUnauthorizedResponse = (response: Response): void => {
+  if (response.status !== 401 || !token()) return;
+
+  sessionStorage.removeItem('sh_admin_auth');
+  sessionStorage.removeItem('sh_admin_token');
+  window.dispatchEvent(new Event('sh:admin-session-expired'));
+};
+
 const call = async <T>(url: string, init?: RequestInit): Promise<T> => {
   const headers = { ...json, ...(init?.headers || {}) } as Record<string, string>;
   if (token()) headers['Authorization'] = `Bearer ${token()}`;
   const res = await fetch(`/api${url}`, { ...init, headers });
+  if (url !== '/login') handleUnauthorizedResponse(res);
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 };
@@ -22,15 +32,17 @@ export const api = {
   bootstrap: () => call<{ services: ServiceTemplate[]; submissions: Submission[]; notifications: AppNotification[]; activityLogs: any[]; locations: GeoLocation[]; categories: GeoCategory[]; networkLinks: NetworkLink[]; carouselSlides: CarouselSlide[]; siteMetrics: SiteMetric[]; replyTemplates: ReplyTemplate[]; assistantQuestions: string[] }>('/bootstrap'),
   track: (id: string) => call<Submission>(`/track/${encodeURIComponent(id)}`),
   getActivityLogs: () => call<{ id: string; action: string; timestamp: string; iconType: string }[]>('/activity-logs'),
+  getUnreadCount: () => call<{ count: number }>('/notifications/unread-count'),
   getSubmissions: () => call<Submission[]>('/submissions'),
   login: (email: string, password: string) => call<{ token: string; name: string }>('/login', { method: 'POST', headers: json, body: JSON.stringify({ email, password }) }),
+  logout: () => call<{ ok: true }>('/logout', { method: 'POST' }),
   logActivity: (action: string, iconType?: string) => call<{ id: string; action: string; timestamp: string; iconType: string }>('/activity-logs', { method: 'POST', headers: json, body: JSON.stringify({ action, iconType }) }),
   askAssistant: (message: string) => call<{ text: string }>('/assistant', { method: 'POST', headers: json, body: JSON.stringify({ message }) }),
   addService: (service: ServiceTemplate) => call<ServiceTemplate>('/services', { method: 'POST', headers: json, body: JSON.stringify(service) }),
   updateService: (service: ServiceTemplate) => call<ServiceTemplate>(`/services/${service.id}`, { method: 'PUT', headers: json, body: JSON.stringify(service) }),
   deleteService: (id: string) => call<{ ok: true }>(`/services/${id}`, { method: 'DELETE' }),
-  addSubmission: (submission: Submission) => call<Submission>('/submissions', { method: 'POST', headers: json, body: JSON.stringify(submission) }),
-  updateStatus: (id: string, status: SubmissionStatus, adminNote?: string) => call<{ submission: Submission; notification: AppNotification }>(`/submissions/${id}/status`, { method: 'PUT', headers: json, body: JSON.stringify({ status, adminNote }) }),
+  addSubmission: (submission: Submission) => call<Pick<Submission, 'id'>>('/submissions', { method: 'POST', headers: json, body: JSON.stringify(submission) }),
+  updateStatus: (id: string, status: SubmissionStatus, adminNote?: string) => call<{ submission: Submission; notification: AppNotification }>(`/submissions/${id}/status`, { method: 'PUT', headers: json, body: JSON.stringify({ status, adminNote: adminNote?.trim() || undefined }) }),
   deleteSubmission: (id: string) => call<{ ok: true }>(`/submissions/${id}`, { method: 'DELETE' }),
   setNotificationRead: (id: string) => call<AppNotification>(`/notifications/${id}/read`, { method: 'PUT' }),
   markAllRead: () => call<AppNotification[]>('/notifications/read-all', { method: 'PUT' }),
@@ -63,6 +75,7 @@ export const downloadSubmissionsExport = async (
   const res = await fetch(`/api/export/submissions/${format}${qs ? '?' + qs : ''}`, {
     headers: token() ? { Authorization: `Bearer ${token()}` } : {},
   });
+  handleUnauthorizedResponse(res);
   if (!res.ok) throw new Error(await res.text());
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') || '';
@@ -82,6 +95,7 @@ export const downloadExport = async (format: string, ids?: string[]): Promise<vo
   const res = await fetch(`/api/export/locations/${format}${params}`, {
     headers: token() ? { Authorization: `Bearer ${token()}` } : {},
   });
+  handleUnauthorizedResponse(res);
   if (!res.ok) throw new Error(await res.text());
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') || '';

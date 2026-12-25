@@ -65,6 +65,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ adminSubTab, goAdmin, 
             <button
               onClick={() => setIsSidebarOpen(true)}
               className="p-2 -ml-1 rounded-xl text-[#081C15] dark:text-stone-100 hover:bg-slate-100 dark:hover:bg-stone-800 md:hidden transition"
+              aria-label="Buka menu admin"
+              aria-expanded={isSidebarOpen}
+              aria-controls="admin-sidebar"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -73,6 +76,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ adminSubTab, goAdmin, 
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
               className="p-2 -ml-1 rounded-xl text-stone-400 hover:text-[#1B4332] dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-stone-800 transition hidden md:flex"
               title={isSidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
+              aria-label={isSidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
+              aria-expanded={!isSidebarCollapsed}
+              aria-controls="admin-sidebar"
             >
               {isSidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
             </button>
@@ -162,8 +168,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ adminSubTab, goAdmin, 
                   onUpdateStatus={async (id, status, note) => {
                     try {
                       await updateSubmissionStatus(id, status, note);
+                      return true;
                     } catch (e) {
                       addToast('Gagal memperbarui status. Cek koneksi dan coba lagi.', 'error');
+                      return false;
                     }
                   }}
                   onDeleteSubmission={async (id) => {
@@ -219,9 +227,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ adminSubTab, goAdmin, 
               ) : (
                 <FormCreator 
                   onSave={async (newService) => {
-                    try { await addService(newService); } catch (e) { addToast('Gagal menerbitkan layanan. Cek koneksi dan coba lagi.', 'error'); }
+                    try { await addService(newService); } catch (e) { addToast('Gagal menerbitkan layanan. Cek koneksi dan coba lagi.', 'error'); return false; }
                     goAdmin('layanan');
-                    speakText("Formulir sukses terdaftar di portal pelayanan!");
+                    return true;
                   }} 
                   onSpeak={speakText}
                 />

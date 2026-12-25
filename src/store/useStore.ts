@@ -155,11 +155,7 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   addSubmission: async (sub) => {
-    await commit(set,
-      s => ({ submissions: [sub, ...s.submissions] }),
-      () => api.addSubmission(sub),
-      s => ({ submissions: s.submissions.filter(x => x.id !== sub.id) }),
-    );
+    await api.addSubmission(sub);
   },
 
   updateSubmissionStatus: async (id, status, note) => {
@@ -259,13 +255,10 @@ export const useStore = create<AppState>((set, get) => ({
 
   // Admin: muat data berkas penuh (NIK/kontak tak ter-mask) dari endpoint ber-token.
   loadFullSubmissions: async () => {
-    const subs = await api.getSubmissions();
-    set({ submissions: subs });
-    try {
-      const logs = await api.getActivityLogs();
-      set({ activityLogs: logs });
-    } catch {
-      // abaikan bila gagal (mis. token kedaluwarsa)
+    const token = sessionStorage.getItem('sh_admin_token');
+    const [submissions, activityLogs] = await Promise.all([api.getSubmissions(), api.getActivityLogs()]);
+    if (token && token === sessionStorage.getItem('sh_admin_token')) {
+      set({ submissions, activityLogs });
     }
   },
 
@@ -278,12 +271,9 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   refreshActivityLogs: async () => {
-    try {
-      const log = await api.logActivity('Admin menyegarkan catatan audit log', 'info');
-      set(s => ({ activityLogs: [log, ...s.activityLogs] }));
-    } catch {
-      // biarkan state tetap
-    }
+    const token = sessionStorage.getItem('sh_admin_token');
+    const activityLogs = await api.getActivityLogs();
+    if (token && token === sessionStorage.getItem('sh_admin_token')) set({ activityLogs });
   },
 
   addNetworkLink: async (link) => {

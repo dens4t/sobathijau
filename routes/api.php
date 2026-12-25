@@ -28,6 +28,8 @@ Route::get('/feed', [FeedController::class, 'index']);
 Route::post('/uploads', [UploadController::class, 'store'])->middleware('throttle:10,1');
 
 Route::middleware('auth.token')->group(function (): void {
+    Route::post('/logout', [AuthController::class, 'logout']);
+
     Route::get('/services', [ServiceController::class, 'index']);
     Route::post('/services', [ServiceController::class, 'store']);
     Route::put('/services/{id}', [ServiceController::class, 'update']);
@@ -37,6 +39,7 @@ Route::middleware('auth.token')->group(function (): void {
     Route::put('/submissions/{id}/status', [SubmissionController::class, 'updateStatus']);
     Route::delete('/submissions/{id}', [SubmissionController::class, 'destroy']);
 
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::put('/notifications/read-all', [NotificationController::class, 'readAll']);
     Route::put('/notifications/{id}/read', [NotificationController::class, 'read']);
     Route::delete('/notifications', [NotificationController::class, 'destroy']);

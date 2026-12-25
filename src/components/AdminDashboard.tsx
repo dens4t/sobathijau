@@ -4,6 +4,7 @@ import {
   FolderOpen, Map, Layers, Globe, Settings, MessageSquareText, PencilRuler,
   Activity, Bell, CheckCircle2, XCircle, Clock, AlertTriangle, ArrowRight,
 } from 'lucide-react';
+import { api } from '../lib/api';
 import { useStore } from '../store/useStore';
 import { SubmissionStatus } from '../types';
 
@@ -36,7 +37,12 @@ const getBusinessDays = (submittedAt: string): number => {
 };
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ goAdmin, onOpenActivityLog }) => {
-  const { submissions, services, locations, categories, networkLinks, replyTemplates, notifications, activityLogs } = useStore();
+  const { submissions, services, locations, categories, networkLinks, replyTemplates, activityLogs } = useStore();
+
+  const [unreadCount, setUnreadCount] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    api.getUnreadCount().then(({ count }) => setUnreadCount(count)).catch(() => setUnreadCount(null));
+  }, []);
 
   const stats = {
     total: submissions.length,
@@ -44,7 +50,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ goAdmin, onOpenA
     selesai: submissions.filter(s => s.status === 'SELESAI').length,
     dikembalikan: submissions.filter(s => s.status === 'DITOLAK' || s.status === 'DIKEMBALIKAN').length,
     urgent: submissions.filter(s => !TERMINAL.includes(s.status) && getBusinessDays(s.submittedAt) > 5).length,
-    unreadNotif: notifications.filter(n => !n.isRead).length,
+    unreadNotif: unreadCount ?? '—',
   };
 
   const recent = [...submissions].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)).slice(0, 6);

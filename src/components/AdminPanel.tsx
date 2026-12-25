@@ -4,15 +4,16 @@
  */
 
 import React, { useState } from 'react';
-import { Settings, Eye, Edit3, Trash2, Check, AlertTriangle, RefreshCcw, BarChart3, Database, Sparkles, Search, Clock, X, ShieldAlert } from 'lucide-react';
+import { Settings, Eye, Edit3, Trash2, Check, AlertTriangle, RefreshCcw, BarChart3, Database, Sparkles, Search, Clock, X } from 'lucide-react';
 import { Submission, SubmissionStatus, ReplyTemplate } from '../types';
 import { TrackingSobat } from './TrackingSobat';
 import { motion, AnimatePresence } from 'motion/react';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminPanelProps {
   submissions: Submission[];
   replyTemplates: ReplyTemplate[];
-  onUpdateStatus: (id: string, newStatus: SubmissionStatus, adminNote?: string) => void;
+  onUpdateStatus: (id: string, newStatus: SubmissionStatus, adminNote?: string) => Promise<boolean>;
   onDeleteSubmission: (id: string) => void;
   onSpeak: (text: string) => void;
 }
@@ -125,10 +126,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     ? 'Berkas dikembalikan/ditolak: mohon periksa kembali dan ajukan ulang.'
     : 'Status berkas diperbarui menjadi '.concat(newStatus.replace('_', ' ')).concat('.');
 
-  const saveStatusChange = () => {
+  const [saving, setSaving] = useState(false);
+  const saveStatusChange = async () => {
     if (!selectedSubId) return;
 
-    onUpdateStatus(selectedSubId, newStatus, adminNotes);
+    setSaving(true);
+    const saved = await onUpdateStatus(selectedSubId, newStatus, adminNotes);
+    setSaving(false);
+    if (!saved) return;
     onSpeak(`Status berkas ${selectedSubId} berhasil diperbarui menjadi ${newStatus.replace('_', ' ')}.`);
     setSelectedSubId(null);
     setAdminNotes('');
@@ -285,7 +290,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={saveStatusChange} className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-xs transition">Simpan</button>
+                  <button disabled={saving} onClick={saveStatusChange} className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-xs transition">Simpan</button>
                   <button onClick={() => setSelectedSubId(null)} className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 text-slate-700 dark:text-stone-300 font-bold rounded-lg text-xs transition">Batal</button>
                 </div>
               </motion.div>
@@ -344,66 +349,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         )}
       </AnimatePresence>
 
-      {/* ── Delete Confirmation Modal ── */}
-      <AnimatePresence>
-        {deleteSubId && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setDeleteSubId(null)}
-              className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ scale: 0.9, y: 20, opacity: 0 }}
-              animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.9, y: 20, opacity: 0 }}
-              transition={{ type: "spring", duration: 0.4, bounce: 0.15 }}
-              className="relative z-10 bg-white dark:bg-stone-900 rounded-2xl border border-rose-200 dark:border-rose-900/50 shadow-2xl w-full max-w-md overflow-hidden"
-            >
-              <div className="p-6 text-center">
-                <div className="mx-auto mb-4 w-14 h-14 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center">
-                  <ShieldAlert className="w-7 h-7 text-rose-600 dark:text-rose-400" />
-                </div>
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mb-1">Hapus Berkas?</h3>
-                <p className="text-sm text-stone-500 dark:text-stone-400 mb-2">
-                  Tindakan ini tidak dapat dibatalkan.
-                </p>
-                <div className="bg-stone-50 dark:bg-stone-850 rounded-xl p-3 mb-6">
-                  <p className="font-mono font-bold text-rose-600 dark:text-rose-400 text-sm">{deleteSubId}</p>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                    {submissions.find(s => s.id === deleteSubId)?.applicantName || ''}
-                  </p>
-                  <p className="text-[10px] text-stone-400 mt-0.5 truncate">
-                    {submissions.find(s => s.id === deleteSubId)?.serviceName || ''}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => setDeleteSubId(null)}
-                    className="flex-1 py-2.5 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-sm font-bold rounded-xl transition"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (deleteSubId) {
-                        onDeleteSubmission(deleteSubId);
-                        setDeleteSubId(null);
-                      }
-                    }}
-                    className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-1.5"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Hapus Permanen
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <ConfirmDialog
+        open={Boolean(deleteSubId)}
+        title="Hapus Berkas?"
+        message={deleteSubId ? (
+          <span>
+            Berkas <strong className="font-mono text-rose-600 dark:text-rose-400">{deleteSubId}</strong> milik{' '}
+            <strong>{submissions.find(s => s.id === deleteSubId)?.applicantName || 'pemohon'}</strong> akan dihapus permanen.
+          </span>
+        ) : ''}
+        confirmLabel="Hapus Permanen"
+        onCancel={() => setDeleteSubId(null)}
+        onConfirm={() => {
+          if (deleteSubId) onDeleteSubmission(deleteSubId);
+          setDeleteSubId(null);
+        }}
+      />
     </div>
   );
 };

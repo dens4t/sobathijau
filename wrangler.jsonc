@@ -1,0 +1,14 @@
+{
+  "name": "sobathijau",
+  "compatibility_date": "2026-12-17",
+  "main": "cloudflare/worker.js",
+  "keep_vars": true,
+  "build": {
+    "command": "node cloudflare/build.mjs"
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  }
+}

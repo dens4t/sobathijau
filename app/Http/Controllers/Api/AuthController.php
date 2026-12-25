@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -25,14 +26,14 @@ final class AuthController extends Controller
         }
 
         $token = Str::random(60);
-        \Illuminate\Support\Facades\DB::table('api_tokens')->insert([
+        DB::table('api_tokens')->insert([
             'user_id' => $user->id,
             'token' => $token,
             'created_at' => now(),
         ]);
 
         // Prune token tua (> 30 hari) agar tabel tidak membengkak
-        \Illuminate\Support\Facades\DB::table('api_tokens')
+        DB::table('api_tokens')
             ->where('created_at', '<', now()->subDays(30))
             ->delete();
 
@@ -40,5 +41,15 @@ final class AuthController extends Controller
             'token' => $token,
             'name' => $user->name,
         ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $token = $request->bearerToken();
+        if (is_string($token)) {
+            DB::table('api_tokens')->where('token', $token)->delete();
+        }
+
+        return response()->json(['ok' => true]);
     }
 }

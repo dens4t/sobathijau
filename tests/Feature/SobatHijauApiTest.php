@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\ReplyTemplate;
+use App\Models\Submission;
+use App\Models\User;
+use App\Services\DlhFeed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -13,28 +18,25 @@ final class SobatHijauApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['sobat.admin_email' => null, 'sobat.admin_password' => null]);
+        Storage::fake('local');
         $this->seed();
 
+        User::factory()->create([
+            'name' => 'Admin Test',
+            'email' => 'admin@example.test',
+            'password' => 'test-password',
+        ]);
+
         $this->adminToken = $this->postJson('/api/login', [
-            'email' => 'densat98@gmail.com',
-            'password' => 'deni1998',
+            'email' => 'admin@example.test',
+            'password' => 'test-password',
         ])->assertOk()->json('token');
 
         $this->withHeader('Authorization', 'Bearer '.$this->adminToken);
     }
 
     private string $adminToken;
-
-    protected function tearDown(): void
-    {
-        // Bersihkan berkas uji upload agar tidak mengotori run berikutnya.
-        Storage::disk('local')->deleteDirectory('uploads');
-        foreach (glob(storage_path('app/uploads/*')) ?: [] as $f) {
-            @unlink($f);
-        }
-
-        parent::tearDown();
-    }
 
     /** Buat berkas uji via API (server memaksa status/timeline sendiri). */
     protected function createSubmission(string $id, array $formData = []): void
@@ -79,7 +81,7 @@ final class SobatHijauApiTest extends TestCase
     public function test_login_rejects_bad_credentials(): void
     {
         $this->postJson('/api/login', [
-            'email' => 'densat98@gmail.com',
+            'email' => 'admin@example.test',
             'password' => 'salah',
         ])->assertStatus(401);
     }
@@ -89,6 +91,13 @@ final class SobatHijauApiTest extends TestCase
         $this->withHeader('Authorization', 'Bearer invalid')
             ->postJson('/api/services', ['id' => 'x', 'name' => 'x'])
             ->assertStatus(401);
+    }
+
+    public function test_logout_revokes_current_token(): void
+    {
+        $this->postJson('/api/logout')->assertOk()->assertJsonPath('ok', true);
+
+        $this->getJson('/api/submissions')->assertStatus(401);
     }
 
     public function test_bootstrap_masks_sensitive_form_data(): void
@@ -367,7 +376,7 @@ final class SobatHijauApiTest extends TestCase
         ])->assertStatus(201)->assertJsonPath('label', 'Uji Template');
 
         $this->assertDatabaseHas('reply_templates', ['label' => 'Uji Template']);
-        $tpl = \App\Models\ReplyTemplate::where('label', 'Uji Template')->first();
+        $tpl = ReplyTemplate::where('label', 'Uji Template')->first();
 
         $this->putJson('/api/reply-templates/'.$tpl->id, [
             'label' => 'Uji Template v2',
@@ -393,7 +402,7 @@ final class SobatHijauApiTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'upl').'.pdf';
         file_put_contents($path, "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF");
 
-        $resp = $this->post('/api/uploads', ['file' => new \Illuminate\Http\UploadedFile($path, 'ktp-uji.pdf', 'application/pdf', null, true)])
+        $resp = $this->post('/api/uploads', ['file' => new UploadedFile($path, 'ktp-uji.pdf', 'application/pdf', null, true)])
             ->assertStatus(201);
         $id = $resp->json('id');
         $this->assertSame('ktp-uji.pdf', $resp->json('name'));
@@ -420,7 +429,7 @@ final class SobatHijauApiTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'upl').'.exe';
         file_put_contents($path, 'x');
 
-        $this->post('/api/uploads', ['file' => new \Illuminate\Http\UploadedFile($path, 'jahat.exe', 'application/octet-stream', null, true)])
+        $this->post('/api/uploads', ['file' => new UploadedFile($path, 'jahat.exe', 'application/octet-stream', null, true)])
             ->assertStatus(422);
 
         @unlink($path);
@@ -430,7 +439,7 @@ final class SobatHijauApiTest extends TestCase
     {
         $path = tempnam(sys_get_temp_dir(), 'upl').'.png';
         file_put_contents($path, "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01");
-        $meta = $this->post('/api/uploads', ['file' => new \Illuminate\Http\UploadedFile($path, 'lampiran.png', 'image/png', null, true)])
+        $meta = $this->post('/api/uploads', ['file' => new UploadedFile($path, 'lampiran.png', 'image/png', null, true)])
             ->assertStatus(201)->json();
 
         $this->createSubmission('SH-UPL-0001', ['nama_pemohon' => 'X', 'lampiran' => ['id' => $meta['id'], 'name' => 'lampiran.png', 'size' => 3, 'type' => 'image/png']]);
@@ -444,23 +453,37 @@ final class SobatHijauApiTest extends TestCase
 
     public function test_export_submissions_csv_and_xlsx(): void
     {
+        $this->postJson('/api/submissions', [
+            'id' => 'SH-MG-TEST-001',
+            'serviceId' => 'magang',
+            'serviceName' => 'Permohonan Magang / Praktik Kerja',
+            'applicantName' => 'Pemohon Magang Test',
+            'formData' => [
+                'nama_pemohon' => 'Pemohon Magang Test',
+                'asal_institusi' => 'Universitas Test',
+                'durasi_magang' => '3 Bulan',
+            ],
+            'submittedAt' => '2026-08-09 14:15',
+        ])->assertCreated();
+
         $csv = $this->get('/api/export/submissions/csv')->getContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $this->assertStringContainsString('"Kode","Tanggal","Pemohon","Layanan","Status"', $csv);
-        $this->assertStringContainsString('SH-MG-2026-001', $csv);
+        $this->assertStringContainsString('SH-MG-TEST-001', $csv);
 
         // Filter layanan magang → kolom dinamis ikut.
         $csvMg = $this->get('/api/export/submissions/csv?serviceId=magang')->getContent();
         $this->assertStringContainsString('Asal Institusi', $csvMg);
-        $this->assertStringContainsString('Universitas Tanjungpura', $csvMg);
+        $this->assertStringContainsString('Universitas Test', $csvMg);
 
         // Filter tanggal.
         $csvDate = $this->get('/api/export/submissions/csv?dateStart=2026-08-08&dateEnd=2026-08-10')->getContent();
-        $this->assertStringNotContainsString('SH-MG-2026-001', $csvDate);
-        $this->assertStringContainsString('SH-MG-2026-003', $csvDate);
+        $this->assertStringContainsString('SH-MG-TEST-001', $csvDate);
 
         // XLSX valid (zip berisi sheet).
-        $bytes = $this->get('/api/export/submissions/xlsx')->getContent();
+        $response = $this->get('/api/export/submissions/xlsx')->assertOk();
+        $this->assertMatchesRegularExpression('/^attachment; filename="rekap-permohonan-[0-9-]+\.xlsx"$/', $response->headers->get('Content-Disposition'));
+        $bytes = $response->getContent();
         $tmp = tempnam(sys_get_temp_dir(), 'exp');
         file_put_contents($tmp, $bytes);
         $zip = new \ZipArchive;
@@ -525,16 +548,39 @@ final class SobatHijauApiTest extends TestCase
             ->putJson('/api/site-metrics/iklh', ['value' => '1', 'label' => 'X'])->assertStatus(401);
     }
 
-    public function test_magang_seeder_creates_service_and_submissions(): void
+    public function test_magang_seeder_creates_service_without_demo_submissions(): void
     {
         $this->assertDatabaseHas('services', ['id' => 'magang', 'name' => 'Permohonan Magang / Praktik Kerja']);
-        $this->assertDatabaseCount('submissions', 4);
-        $this->assertDatabaseHas('submissions', ['id' => 'SH-MG-2026-001', 'status' => 'SURVEY_TEKNIS']);
-        $this->assertDatabaseHas('submissions', ['id' => 'SH-MG-2026-003', 'status' => 'DIAJUKAN']);
+        $this->assertDatabaseCount('submissions', 0);
 
-        // Idempoten: seed ulang tidak menggandakan magang.
         $this->seed();
-        $this->assertDatabaseCount('submissions', 4);
+        $this->assertDatabaseCount('submissions', 0);
+    }
+
+    public function test_demo_rows_are_preserved_but_excluded_from_operations(): void
+    {
+        $this->createSubmission('SH-MG-2026-001');
+        $this->createSubmission('SH-MG-TEST-002');
+        Submission::query()->update(['serviceId' => 'magang']);
+        $this->assertDatabaseCount('submissions', 2);
+        $this->getJson('/api/submissions')->assertJsonCount(1)->assertJsonPath('0.id', 'SH-MG-TEST-002');
+        $this->getJson('/api/track/SH-MG-2026-001')->assertNotFound();
+        $this->assertStringNotContainsString('SH-MG-2026-001', $this->get('/api/export/submissions/csv')->getContent());
+        $this->putJson('/api/submissions/SH-MG-TEST-002/status', ['status' => 'VERIFIKASI_ADMIN'])->assertOk();
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('count', 1);
+        $this->putJson('/api/notifications/read-all')->assertOk();
+        $this->getJson('/api/notifications/unread-count')->assertJsonPath('count', 0);
+    }
+
+    public function test_submission_retry_is_idempotent(): void
+    {
+        $data = ['id' => 'SH-RETRY', 'serviceId' => 'magang', 'serviceName' => 'Magang', 'applicantName' => 'Test'];
+        $this->postJson('/api/submissions', $data)->assertCreated();
+        $conflict = $this->postJson('/api/submissions', $data)->assertConflict()->json();
+        $this->postJson('/api/submissions', $data + ['formData' => ['x' => 'changed']])
+            ->assertConflict()->assertExactJson($conflict);
+        $this->assertDatabaseCount('submissions', 1);
+        $this->assertDatabaseCount('activity_logs', 1);
     }
 
     public function test_bootstrap_includes_magang(): void
@@ -544,12 +590,12 @@ final class SobatHijauApiTest extends TestCase
         $this->assertSame('Permohonan Magang / Praktik Kerja', $magang['name']);
         // Daftar pemohon hanya via endpoint ber-token, bukan bootstrap publik.
         $rows = $this->getJson('/api/submissions')->assertOk()->json();
-        $this->assertSame(4, collect($rows)->where('serviceId', 'magang')->count());
+        $this->assertSame(0, collect($rows)->where('serviceId', 'magang')->count());
     }
 
     public function test_dlh_feed_parser_extracts_berita(): void
     {
-        $service = new \App\Services\DlhFeed;
+        $service = new DlhFeed;
         $html = '
             <img src="/assets/upload/posting/post-1.jpeg" alt="">
             <div class="product-content">

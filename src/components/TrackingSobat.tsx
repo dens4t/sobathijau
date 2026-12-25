@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { Search, ChevronRight, CheckCircle2, Circle, AlertCircle, FileText, Download, Briefcase, Calendar, ShieldCheck, Clock, QrCode } from 'lucide-react';
 import { Submission } from '../types';
-import { api } from '../lib/api';
+import { api, handleUnauthorizedResponse } from '../lib/api';
 
 interface TrackingSobatProps {
   submissions: Submission[];
@@ -109,16 +109,16 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
         <div className="bg-white dark:bg-stone-900 p-8 rounded-2xl border border-emerald-100 dark:border-stone-800 text-slate-850 shadow-sm text-center mb-8">
         <h3 className="text-lg font-bold text-[#1B4332] dark:text-emerald-400 tracking-tight mb-2">Lacak Kemajuan Berkas Permohonan Pelayanan DLH</h3>
         <p className="text-xs text-slate-500 dark:text-stone-400 max-w-lg mx-auto mb-6">
-          Masukkan Kode Pelacakan Sobat Hijau yang Anda dapatkan saat pengiriman formulir elektronik (Contoh: SH-2026-08123 atau SH-2026-04981).
+          Masukkan kode pelacakan yang Anda terima setelah mengirim formulir.
         </p>
 
-        <form onSubmit={handleSearch} className="max-w-md mx-auto flex gap-2">
+        <form onSubmit={handleSearch} className="max-w-md mx-auto flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={searchCode}
             onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Ketik Kode: SH-2026-XXXXX"
-            className="flex-1 px-4 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl bg-[#F9FBFA] hover:bg-slate-50 dark:bg-stone-850 border border-emerald-100 dark:border-stone-700 text-[#1B4332] dark:text-stone-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#2D6A4F] transition"
+            aria-label="Kode pelacakan" placeholder="Kode pelacakan"
+            className="min-w-0 flex-1 px-4 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl bg-[#F9FBFA] hover:bg-slate-50 dark:bg-stone-850 border border-emerald-100 dark:border-stone-700 text-[#1B4332] dark:text-stone-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#2D6A4F] transition"
             id="tracking-search-input"
           />
           <button
@@ -138,27 +138,6 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
           </p>
         )}
 
-        {/* Quick links to sample codes — hanya untuk admin/readonly (data penuh).
-            Guest tidak lagi menerima daftar ID agar tidak membocorkan kode berkas. */}
-        {submissions.length > 0 && (
-        <div className="mt-5 flex justify-center items-center gap-2 text-[10px] text-gray-400">
-          <span className="font-semibold">Rekomendasi Uji Coba Lacak:</span>
-          {submissions.slice(0, 3).map(sub => (
-            <button
-              key={sub.id}
-              onClick={() => {
-                setSearchCode(sub.id);
-                setFoundSubmission(sub);
-                setErrorMsg('');
-                onSpeak(`Memuat berkas tes ${sub.id}`);
-              }}
-              className="px-2 py-1 rounded bg-[#E5F5EB] hover:bg-emerald-100 text-[#1B4332] dark:bg-stone-800 dark:text-stone-300 border border-emerald-100 dark:border-stone-700 font-mono font-bold transition"
-            >
-              {sub.id}
-            </button>
-          ))}
-        </div>
-        )}
       </div>
       )}
 
@@ -355,6 +334,7 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
                                   const res = await fetch(`/api/uploads/${(value as { id: string }).id}`, {
                                     headers: token ? { Authorization: `Bearer ${token}` } : {},
                                   });
+                                  handleUnauthorizedResponse(res);
                                   if (!res.ok) throw new Error();
                                   const blob = await res.blob();
                                   const url = URL.createObjectURL(blob);
@@ -390,7 +370,7 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
         <div className="text-center p-12 bg-white dark:bg-stone-900 border border-slate-100 dark:border-stone-850 rounded-2xl shadow-sm text-slate-400">
           <Clock className="w-10 h-10 mx-auto text-slate-300 dark:text-stone-700 mb-2" />
           <p className="text-xs font-medium">Tidak ada rincian berkas yang dimuat.</p>
-          <p className="text-[10px] mt-1 max-w-xs mx-auto">Silakan cari kode di atas atau pilih salah satu kode tes cepat untuk melihat visualisasi status permohonan.</p>
+          <p className="text-[10px] mt-1 max-w-xs mx-auto">Masukkan kode pelacakan di atas untuk melihat status permohonan.</p>
         </div>
       )}
     </div>

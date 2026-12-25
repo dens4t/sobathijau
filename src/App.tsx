@@ -1,14 +1,14 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Activity, ExternalLink, CheckCircle2, XCircle, Info, Loader2 } from 'lucide-react';
+import { X, Activity, ExternalLink, CheckCircle2, XCircle, Info, Loader2, MapPinned, ArrowRight } from 'lucide-react';
 import { useStore } from './store/useStore';
 import type { Submission } from './types';
 import { nowSql, createTimeline } from './lib/timeline';
+import { api } from './lib/api';
 import { AccessibilityWidget } from './components/AccessibilityWidget';
 import { LayananKami } from './components/LayananKami';
 import { NewsFeed } from './components/NewsFeed';
 import { BottomNav } from './components/BottomNav';
-import { AsistenFloat } from './components/AsistenFloat';
 import { TrackingSobat } from './components/TrackingSobat';
 import { AsistenHijau } from './components/AsistenHijau';
 import { PublicHeader } from './layouts/PublicHeader';
@@ -32,9 +32,11 @@ const LoadingBlock: React.FC<{ label: string; height?: string }> = ({ label, hei
   </div>
 );
 
+const publicSubmissions: Submission[] = [];
+
 export default function App() {
   const {
-    initStore, isInitialized, services, submissions, locations, categories, networkLinks,
+    initStore, isInitialized, services, locations, categories, networkLinks,
     addSubmission, activityLogs, refreshActivityLogs, carouselSlides, siteMetrics, accessibility
   } = useStore();
 
@@ -70,12 +72,19 @@ export default function App() {
     addToast('Selamat datang, Administrator DLH!', 'success');
   };
 
-  const handleAdminLogout = () => {
-    sessionStorage.removeItem('sh_admin_auth');
-    sessionStorage.removeItem('sh_admin_token');
-    setIsAuthenticated(false);
-    navigateTo('/admin/login');
-    addToast('Anda telah keluar dari panel admin.', 'info');
+  const handleAdminLogout = async () => {
+    try {
+      await api.logout();
+      addToast('Anda telah keluar dari panel admin.', 'info');
+    } catch {
+      addToast('Anda keluar dari perangkat ini. Pencabutan sesi di server belum terkonfirmasi.', 'error');
+    } finally {
+      sessionStorage.removeItem('sh_admin_auth');
+      sessionStorage.removeItem('sh_admin_token');
+      useStore.setState({ submissions: [], notifications: [], activityLogs: [] });
+      setIsAuthenticated(false);
+      navigateTo('/admin/login');
+    }
   };
 
   const navigateTo = (path: string) => {
@@ -107,10 +116,10 @@ export default function App() {
 
   useEffect(() => {
     // Saat masuk portal admin: muat data berkas penuh (NIK/kontak) via endpoint ber-token.
-    if (portal === 'admin') {
-      useStore.getState().loadFullSubmissions().catch(() => {});
+    if (portal === 'admin' && isInitialized) {
+      useStore.getState().loadFullSubmissions().catch(() => addToast('Gagal memuat berkas dan log. Muat ulang halaman.', 'error'));
     }
-  }, [portal]);
+  }, [portal, isInitialized]);
 
   useEffect(() => {
     initStore().catch(() => addToast('Server tidak aktif. Data tidak dapat dimuat. Muat ulang setelah server menyala.', 'info'));
@@ -134,6 +143,17 @@ export default function App() {
     if (stored === 'authenticated') {
       setIsAuthenticated(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const handleExpiredSession = () => {
+      useStore.setState({ submissions: [], notifications: [], activityLogs: [] });
+      setIsAuthenticated(false);
+      if (window.location.pathname.startsWith('/admin')) window.location.replace('/admin/login');
+    };
+
+    window.addEventListener('sh:admin-session-expired', handleExpiredSession);
+    return () => window.removeEventListener('sh:admin-session-expired', handleExpiredSession);
   }, []);
 
   useEffect(() => {
@@ -333,7 +353,7 @@ export default function App() {
               </div>
               <div className="p-4 bg-stone-50 border-t flex items-center justify-between text-[11px]">
                 <span className="text-stone-400 font-mono text-[9px]">TOTAL LOGS: {activityLogs.length} REC</span>
-                <button onClick={() => { refreshActivityLogs(); addToast('Log aktivitas diperbarui.', 'info'); }} className="text-stone-500 hover:text-emerald-500 font-bold transition">Segarkan Log</button>
+                <button onClick={() => { refreshActivityLogs().then(() => addToast('Log aktivitas diperbarui.', 'info')).catch(() => addToast('Gagal memuat log.', 'error')); }} className="text-stone-500 hover:text-emerald-500 font-bold transition">Segarkan Log</button>
               </div>
             </motion.div>
           </div>
@@ -361,42 +381,59 @@ export default function App() {
               <motion.div key={activeTab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.2 }}>
                 
                 {activeTab === 'beranda' && (
-                  <div className="space-y-8 animate-fade-in">
-                    {/* Hero Section */}
-                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-center bg-white border p-6 md:p-8 rounded-2xl shadow-sm text-left">
-                      <div className="xl:col-span-7 space-y-4">
-                        <h2 className="text-xl md:text-3xl font-bold text-[#1B4332] leading-tight">Pelayanan Responsif, <br /><span className="text-[#2D6A4F]">Bebas Hambatan & Terbuka</span> Untuk Semua</h2>
-                        <p className="text-xs text-slate-500 leading-relaxed">Sobat Hijau adalah portal pelayanan publik Dinas Lingkungan Hidup Kota Pontianak. Didesain secara khusus untuk memenuhi standar kegunaan tertinggi demi melayani pengurusan SPPL mikro, pengaduan lingkungan hidup, serta permintaan bibit tanaman penghijauan dengan andal dan transparan.</p>
-                        <div className="flex flex-wrap gap-2 pt-3">
-                          <button onClick={() => changeTab('layanan')} className="px-5 py-2.5 bg-[#1B4332] hover:bg-[#2D6A4F] text-white font-bold rounded-xl text-xs transition">Ajukan Permohonan Baru</button>
-                          <button onClick={() => changeTab('lacak')} className="px-5 py-2.5 bg-slate-50 hover:bg-slate-100 text-[#1B4332] font-bold rounded-xl text-xs border transition">Lacak Kemajuan Berkas</button>
+                  <div className="space-y-12 animate-fade-in">
+                    <section className="grid grid-cols-1 lg:grid-cols-[1.5fr_0.7fr] gap-6 lg:gap-12 items-center py-4 md:py-10 text-left">
+                      <div className="max-w-2xl space-y-5">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">DLH Kota Pontianak</p>
+                        <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[#163c2e] leading-[1.08]">
+                          Layanan lingkungan dalam satu tempat.
+                        </h1>
+                        <p className="text-sm md:text-base text-slate-600 leading-relaxed max-w-xl">
+                          Ajukan layanan, simpan kode berkas, lalu pantau prosesnya secara transparan.
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                          <button onClick={() => changeTab('layanan')} className="px-5 py-3 bg-[#1B4332] hover:bg-[#2D6A4F] text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+                            Lihat layanan <ArrowRight className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => changeTab('lacak')} className="px-5 py-3 bg-white hover:bg-slate-50 text-[#1B4332] font-bold rounded-xl text-sm border border-slate-200 transition">
+                            Lacak berkas
+                          </button>
+                          <button onClick={() => changeTab('peta')} className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-emerald-800 hover:underline">
+                            <MapPinned className="size-4" /> Lihat peta
+                          </button>
                         </div>
                       </div>
-                      <div className="lg:col-span-12 xl:col-span-5 relative w-full space-y-4">
-                        <div className="bg-emerald-50 rounded-2xl border p-5 flex flex-col justify-between text-left shadow-sm">
-                          <h3 className="text-[10px] font-extrabold text-slate-500 uppercase">INDEKS KUALITAS LINGKUNGAN HIDUP KOTA PONTIANAK</h3>
-                          <div className="flex items-baseline gap-2 mt-2">
-                            <span className="text-3xl md:text-4xl font-black text-[#1B4332] font-mono">{(siteMetrics.find(m => m.key === 'iklh') || { value: '—' }).value}</span>
-                            <span className="text-[9px] font-bold text-emerald-800 bg-[#E5F5EB] px-2 py-0.5 rounded-full font-mono">{(siteMetrics.find(m => m.key === 'iklh') || { label: '—' }).label}</span>
-                          </div>
+                      <div className="rounded-2xl bg-[#edf5f0] border border-emerald-100/80 p-6 md:p-8">
+                        <p className="text-[11px] font-bold text-slate-500 leading-relaxed">Indeks Kualitas Lingkungan Hidup Kota Pontianak</p>
+                        <div className="flex items-end gap-3 mt-5">
+                          <span className="text-4xl md:text-5xl font-black tracking-tight text-[#1B4332]">{(siteMetrics.find(m => m.key === 'iklh') || { value: '—' }).value}</span>
+                          <span className="mb-1 text-[10px] font-bold text-emerald-800 bg-white/80 px-2.5 py-1 rounded-full">{(siteMetrics.find(m => m.key === 'iklh') || { label: '—' }).label}</span>
                         </div>
                       </div>
-                    </div>
+                    </section>
 
-                    <Suspense fallback={<LoadingBlock label="Memuat sorotan layanan..." />}>
-                      <EcoCarousel slides={carouselSlides} />
-                    </Suspense>
+                    <section aria-labelledby="environment-highlights-title" className="space-y-5">
+                      <div>
+                        <h2 id="environment-highlights-title" className="text-xl font-black tracking-tight text-[#163c2e]">Sorotan lingkungan</h2>
+                        <p className="mt-1 text-sm text-slate-500">Data dan panduan singkat untuk Kota Pontianak.</p>
+                      </div>
+                      <Suspense fallback={<LoadingBlock label="Memuat sorotan lingkungan..." />}>
+                        <EcoCarousel slides={carouselSlides} />
+                      </Suspense>
+                    </section>
 
-                    <Suspense fallback={<LoadingBlock label="Menyiapkan peta interaktif..." />}>
-                      <MapView locations={locations} categories={categories} />
-                    </Suspense>
-
-                    <NewsFeed />
+                    <section aria-labelledby="latest-information-title" className="space-y-5">
+                      <div>
+                        <h2 id="latest-information-title" className="text-xl font-black tracking-tight text-[#163c2e]">Informasi terbaru</h2>
+                        <p className="mt-1 text-sm text-slate-500">Berita dan pembaruan dari kanal resmi DLH Kota Pontianak.</p>
+                      </div>
+                      <NewsFeed />
+                    </section>
                   </div>
                 )}
 
                 {activeTab === 'layanan' && (
-                  <LayananKami services={services} onSubmitForm={(service, data) => {
+                  <LayananKami services={services} onSubmitForm={async (service, data) => {
                     const { __code, __applicantName, ...formOnly } = data as Record<string, unknown>;
                     const now = nowSql();
                     const newSub: Submission = {
@@ -409,14 +446,14 @@ export default function App() {
                       submittedAt: now,
                       timeline: createTimeline(now)
                     };
-                    addSubmission(newSub);
+                    await addSubmission(newSub);
                     addToast(`Permohonan ${service.name} berhasil dikirim! Kode: ${__code}`, 'success');
                     speakText(`Permohonan ${service.name} berhasil dikirim. Kode pelacakan ${__code}`);
                   }} onSpeak={speakText} />
                 )}
 
                 {activeTab === 'lacak' && (
-                  <TrackingSobat submissions={submissions} initialSearchCode={trackSearchCode} onSpeak={speakText} />
+                  <TrackingSobat submissions={publicSubmissions} initialSearchCode={trackSearchCode} onSpeak={speakText} />
                 )}
 
                 {activeTab === 'asisten' && (
@@ -465,7 +502,6 @@ export default function App() {
           <PublicFooter changeTab={changeTab} />
 
           <BottomNav activeTab={activeTab} changeTab={changeTab} speakText={speakText} />
-          <AsistenFloat changeTab={changeTab} speakText={speakText} />
           <div className="h-24 md:hidden" />
         </div>
       )}

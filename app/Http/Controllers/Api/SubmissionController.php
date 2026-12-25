@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\AppNotification;
 use App\Models\Submission;
+use App\Support\ActivityLogger;
 use App\Support\Timeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,8 +30,7 @@ final class SubmissionController extends ResourceController
             'submittedAt' => 'nullable|string',
         ]);
 
-        $sub = Submission::create([
-            'id' => $data['id'],
+        $sub = Submission::withoutGlobalScope('operational')->firstOrCreate(['id' => $data['id']], [
             'serviceId' => $data['serviceId'],
             'serviceName' => $data['serviceName'],
             'applicantName' => $data['applicantName'],
@@ -40,7 +40,12 @@ final class SubmissionController extends ResourceController
             'timeline' => Timeline::build(Timeline::now()),
         ]);
 
-        \App\Support\ActivityLogger::log('Berkas masuk: '.$sub->id.' ('.$sub->serviceName.')', 'info');
+        if (! $sub->wasRecentlyCreated) {
+            // A tracking code alone cannot prove who sent the first request.
+            return response()->json(['message' => 'Kode sudah terdaftar. Periksa status melalui menu Lacak.'], 409);
+        }
+
+        ActivityLogger::log('Berkas masuk: '.$sub->id.' ('.$sub->serviceName.')', 'info');
 
         return response()->json($sub, 201);
     }
@@ -86,7 +91,7 @@ final class SubmissionController extends ResourceController
             'isRead' => false,
         ]);
 
-        \App\Support\ActivityLogger::log('Status '.$sub->id.' → '.$status, $status === 'SELESAI' ? 'success' : 'info');
+        ActivityLogger::log('Status '.$sub->id.' → '.$status, $status === 'SELESAI' ? 'success' : 'info');
 
         return response()->json(['submission' => $sub->fresh(), 'notification' => $notification]);
     }

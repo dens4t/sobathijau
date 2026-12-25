@@ -3,10 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createPortal } from 'react-dom';
 import React, { useState, useEffect } from 'react';
-import { Accessibility, Volume2, VolumeX, Eye, ZoomIn, ZoomOut, RotateCcw, HelpCircle, Check, BookOpen } from 'lucide-react';
+import { Accessibility, Volume2, VolumeX, Eye, ZoomIn, ZoomOut, RotateCcw, HelpCircle, X, Check, BookOpen } from 'lucide-react';
 import { AccessibilitySettings } from '../types';
 import { DraggableFab } from './DraggableFab';
+
+const mobileNavigationInset = () => window.innerWidth < 768 ? 72 : 0;
 
 interface AccessibilityWidgetProps {
   settings: AccessibilitySettings;
@@ -14,6 +17,7 @@ interface AccessibilityWidgetProps {
 }
 
 export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settings, onChange }) => {
+  const launcher = React.useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [showTooltip, setShowTooltip] = useState(() => {
     try {
@@ -34,6 +38,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
   }, [showTooltip]);
 
   const toggleOpen = () => {
+    if (isOpen) launcher.current?.focus();
     setIsOpen(!isOpen);
     speakNotification(isOpen ? "Fitur aksesibilitas ditutup" : "Fitur aksesibilitas dibuka. Silakan sesuaikan tampilan.");
   };
@@ -100,6 +105,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
     <DraggableFab
       storageKey="fab_akses_v1"
       defaultPos={() => ({ left: Math.max(0, window.innerWidth - 72), top: Math.max(0, window.innerHeight - 96) })}
+      bottomInset={mobileNavigationInset}
       id="accessibility-widget-container"
     >
       {/* Tooltip Promo */}
@@ -118,6 +124,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
 
       {/* Floating Button */}
       <button
+        ref={launcher}
         id="btn-accessibility"
         onClick={toggleOpen}
         className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all transform duration-300 ${
@@ -125,6 +132,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
             ? 'bg-amber-500 text-slate-900 rotate-90 scale-110' 
             : 'bg-emerald-700 text-white hover:bg-emerald-800 hover:scale-105'
         } focus:outline-none focus:ring-4 focus:ring-emerald-400 focus:ring-offset-2`}
+        aria-expanded={isOpen}
         aria-label="Fitur Aksesibilitas"
         title="Fitur Aksesibilitas"
       >
@@ -132,9 +140,13 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
       </button>
 
       {/* Menu Modal */}
-      {isOpen && (
+      {isOpen && createPortal(
         <div 
-          className="absolute right-0 bottom-16 bg-white dark:bg-stone-900 p-5 rounded-2xl shadow-2xl border border-emerald-100 dark:border-stone-800 w-80 text-slate-800 dark:text-stone-100 transition-all transform duration-300 origin-bottom-right"
+          onPointerDown={event => event.stopPropagation()}
+          className="fixed z-[95] right-4 bottom-[max(6rem,env(safe-area-inset-bottom))] max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain bg-white dark:bg-stone-900 p-5 rounded-2xl shadow-2xl border border-emerald-100 dark:border-stone-800 w-[calc(100vw-2rem)] max-w-80 text-slate-800 dark:text-stone-100 transition-all transform duration-300 origin-bottom-right"
+          onKeyDown={event => {
+            if (event.key === 'Escape') toggleOpen();
+          }}
           id="accessibility-panel"
         >
           {/* Header */}
@@ -144,12 +156,16 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
               <h3 className="font-bold text-sm text-emerald-950 dark:text-emerald-100">Fitur Aksesibilitas</h3>
             </div>
             <button
+              autoFocus
               onClick={resetAll}
               className="text-xs flex items-center gap-1 text-slate-500 hover:text-emerald-800 dark:hover:text-amber-400 transition"
               id="btn-reset-accessibility"
             >
               <RotateCcw className="w-3 h-3" />
               Reset
+            </button>
+            <button aria-label="Tutup aksesibilitas" onClick={toggleOpen} className="p-2">
+              <X className="size-4" />
             </button>
           </div>
 
@@ -297,7 +313,7 @@ export const AccessibilityWidget: React.FC<AccessibilityWidgetProps> = ({ settin
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Sistem ramah tuna netra & disabilitas fisik</span>
           </div>
-        </div>
+        </div>, document.body
       )}
     </DraggableFab>
   );

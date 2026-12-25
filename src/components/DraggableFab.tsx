@@ -9,12 +9,13 @@ export interface FabPos {
 interface DraggableFabProps {
   storageKey: string;
   defaultPos: () => FabPos;
+  bottomInset?: () => number;
   children: React.ReactNode;
   id?: string;
   className?: string;
 }
 
-export const DraggableFab: React.FC<DraggableFabProps> = ({ storageKey, defaultPos, children, id, className }) => {
+export const DraggableFab: React.FC<DraggableFabProps> = ({ storageKey, defaultPos, bottomInset, children, id, className }) => {
   const [pos, setPos] = useState<FabPos | null>(null);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ sx: number; sy: number; lx: number; ly: number; moved: boolean } | null>(null);
@@ -22,7 +23,7 @@ export const DraggableFab: React.FC<DraggableFabProps> = ({ storageKey, defaultP
 
   const clamp = (p: FabPos): FabPos => ({
     left: Math.max(4, Math.min(window.innerWidth - 68, p.left)),
-    top: Math.max(4, Math.min(window.innerHeight - 68, p.top)),
+    top: Math.max(4, Math.min(window.innerHeight - 68 - (bottomInset?.() ?? 0), p.top)),
   });
 
   useEffect(() => {
@@ -45,6 +46,12 @@ export const DraggableFab: React.FC<DraggableFabProps> = ({ storageKey, defaultP
     setPos(clamp(defaultPos()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
+
+  useEffect(() => {
+    const handleResize = () => setPos(current => current ? clamp(current) : current);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [bottomInset]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('[data-fab-close]')) return;

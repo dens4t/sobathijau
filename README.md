@@ -5,7 +5,7 @@ Backend **Laravel** + frontend **React** (SPA di-serve dari Laravel).
 
 ## Stack
 
-- **Backend:** Laravel 12 + SQLite (Eloquent)
+- **Backend:** Laravel 13 + PHP 8.4+ + SQLite (Eloquent)
 - **Frontend:** React 19 + Vite + TypeScript + Tailwind CSS 4 + Zustand + Leaflet
 - **API:** REST JSON, kontrak identik dengan versi Express sebelumnya
 
@@ -38,6 +38,7 @@ tests/Feature/          # SobatHijauApiTest (bootstrap, CRUD, status, notifikasi
 composer install
 cp .env.example .env
 php artisan key:generate
+# Isi ADMIN_NAME, ADMIN_EMAIL, dan ADMIN_PASSWORD di .env
 php artisan migrate --seed
 
 # 2. Serve (API + SPA)
@@ -102,3 +103,8 @@ META_IG_USER_ID=
 
 lalu `php artisan config:clear && php artisan cache:clear`. Feed IG otomatis muncul di beranda.
 
+### Cloudflare Workers Builds
+
+Wrangler menjalankan build Vite khusus saat `npx wrangler versions upload`. Aset SPA hanya memuat hasil build terbaru, logo, favicon dan robots.txt. Gunakan `npx wrangler versions upload --dry-run` untuk memeriksa build lokal.
+
+Laravel dan database tetap berjalan di server asal. Pada Worker Route untuk sobat.ura.web.id, permintaan API diteruskan ke origin Laravel. Untuk pratinjau Workers, isi variabel runtime `LARAVEL_ORIGIN` dengan origin HTTPS Laravel staging yang terpisah. Tanpa staging, pratinjau hanya memuat konten publik beranda dan pertanyaan asisten. Login, pelacakan dan pengiriman data memerlukan backend.
