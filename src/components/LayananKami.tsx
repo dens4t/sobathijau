@@ -9,7 +9,7 @@ import { ServiceTemplate, Submission } from '../types';
 
 interface LayananKamiProps {
   services: ServiceTemplate[];
-  onSubmitForm: (service: ServiceTemplate, data: Record<string, any>) => void;
+  onSubmitForm: (service: ServiceTemplate, data: Record<string, any>) => Promise<void>;
   onSpeak: (text: string) => void;
 }
 
@@ -19,6 +19,9 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
 
   // Unggah lampiran nyata ke server (metadata tersimpan di formData.lampiran).
@@ -35,6 +38,8 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
   });
 
   const selectService = (service: ServiceTemplate) => {
+    setSubmitError('');
+    setUploadFailed(false);
     if (service.externalUrl) {
       // Layanan redirect: tampilkan penjelasan dulu sebelum pindah ke situs eksternal.
       setExternalService(service);
@@ -70,33 +75,31 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
   };
 
   const handleFileUpload = (file: File) => {
+    setUploadFailed(false);
     setUploadProgress(0);
     setUploadMeta(null);
     onSpeak(`Mengunggah dokumen ${file.name}`);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/uploads');
+    xhr.setRequestHeader('Accept', 'application/json');
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) setUploadProgress(Math.round((e.loaded / e.total) * 100));
     };
+    const failUpload = () => {
+      setUploadProgress(null);
+      setUploadFailed(true);
+      onSpeak('Gagal mengunggah lampiran.');
+    };
+    xhr.responseType = 'json';
     xhr.onload = () => {
+      if (xhr.status !== 201 || !xhr.response?.id) return failUpload();
       setUploadProgress(null);
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const meta = JSON.parse(xhr.responseText);
-          setUploadMeta(meta);
-          onSpeak(`Dokumen ${meta.name} sukses diunggah!`);
-        } catch {
-          setUploadMeta(null);
-        }
-      } else {
-        setUploadMeta(null);
-        onSpeak('Gagal mengunggah berkas');
-      }
+      setUploadMeta(xhr.response);
+      onSpeak('Lampiran berhasil diunggah.');
     };
-    xhr.onerror = () => {
-      setUploadProgress(null);
-      setUploadMeta(null);
-    };
+    xhr.onerror = failUpload;
+    xhr.timeout = 60000;
+    xhr.ontimeout = failUpload;
     const fd = new FormData();
     fd.append('file', file);
     xhr.send(fd);
@@ -106,8 +109,9 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
     ? (bytes / 1048576).toFixed(1) + ' MB'
     : Math.max(1, Math.round(bytes / 1024)) + ' KB';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || uploadProgress !== null || uploadFailed || !selectedService) return;
 
     // Secondary local verification of required dynamic inputs
     const missingFields: string[] = [];
@@ -131,20 +135,23 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
       return;
     }
 
-    // Generate random tracking code
-    const randNum = Math.floor(10000 + Math.random() * 90000);
-    const code = `SH-2026-${randNum}`;
-
-    // Enrich form output with standard required applicant/contact if not defined in custom
-    const applicantName = formData['nama_pemohon'] || formData['nama_organisasi'] || formData['nama_instansi'] || formData['nama_pelapor'] || 'Pemohon Sobat Hijau';
-
-    // Pack details and submit to root handler
-    onSubmitForm(selectedService!, {
-      ...formData,
-      ...(uploadMeta ? { lampiran: uploadMeta } : {}),
-      __applicantName: applicantName,
-      __code: code
-    });
+    const code = `SH-${new Date().getFullYear()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0').toUpperCase()}`;
+    const applicantName = formData.nama_pemohon || formData.nama_organisasi || formData.nama_instansi || formData.nama_pelapor || 'Pemohon Sobat Hijau';
+    setSaving(true);
+    setSubmitError('');
+    try {
+      await onSubmitForm(selectedService, {
+        ...formData,
+        ...(uploadMeta ? { lampiran: uploadMeta } : {}),
+        __applicantName: applicantName,
+        __code: code,
+      });
+    } catch {
+      setSubmitError('Pengiriman belum terkonfirmasi. Periksa koneksi dan coba lagi.');
+      return;
+    } finally {
+      setSaving(false);
+    }
 
     setSubmittedCode(code);
     onSpeak(`Terima kasih! Permohonan ${selectedService?.name} berhasil dikirimkan. Kode pelacakan Anda adalah ${code.split('').join(' ')}. Silakan simpan kode ini untuk melacak status berkas.`);
@@ -323,6 +330,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
                   onSpeak("Kembali ke daftar layanan");
                 }}
                 className="p-1 px-2.5 rounded-lg border border-slate-200 text-slate-600 dark:border-stone-700 dark:text-stone-400 text-xs hover:bg-slate-50 font-bold"
+                disabled={saving || uploadProgress !== null}
                 id="btn-back-to-services"
               >
                 ← Kembali
@@ -369,7 +377,8 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
             </div>
           ) : (
             // The Actual Dynamic Form Render
-            <form onSubmit={handleSubmit} className="space-y-5 text-left">
+            <form onSubmit={handleSubmit} className="text-left">
+              <fieldset disabled={saving} className="min-w-0 space-y-5">
               {/* Alert guidance */}
               <div className="p-3 bg-emerald-50/40 border border-emerald-100 rounded-xl flex items-start gap-2 text-[10px] text-emerald-900 leading-normal dark:bg-stone-850 dark:border-stone-800 dark:text-emerald-300">
                 <LucideIcons.HelpCircle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 dark:text-emerald-400" />
@@ -532,11 +541,11 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
                           if (file) handleFileUpload(file);
                           e.target.value = '';
                         }}
-                        className="hidden"
+                        className="sr-only peer"
                       />
                       <label
                         htmlFor="real-file-uploader"
-                        className="mt-3 inline-block px-3.5 py-1.5 bg-white dark:bg-stone-900 border border-slate-200 dark:border-stone-700 text-[10px] rounded-lg text-slate-600 hover:bg-slate-50 font-bold transition cursor-pointer"
+                        className="peer-focus-visible:ring-2 mt-3 inline-block px-3.5 py-1.5 bg-white dark:bg-stone-900 border border-slate-200 dark:border-stone-700 text-[10px] rounded-lg text-slate-600 hover:bg-slate-50 font-bold transition cursor-pointer"
                       >
                         Pilih Berkas Lampiran
                       </label>
@@ -545,10 +554,16 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
                 </div>
               </div>
 
-              {/* Submit Trigger btn */}
+              {uploadFailed && (
+                <p role="alert" className="text-sm text-rose-700">
+                  Unggahan gagal. Periksa ukuran dan format berkas, lalu pilih ulang.{' '}
+                  <button type="button" className="underline" onClick={() => setUploadFailed(false)}>Lanjut tanpa lampiran</button>
+                </p>
+              )}
+              {submitError && <p role="alert" className="text-sm text-rose-700">{submitError}</p>}
               <div className="pt-4 flex justify-end gap-3 border-t border-slate-150 dark:border-stone-800">
                 <button
-                  type="button"
+                  type="button" disabled={uploadProgress !== null}
                   onClick={() => {
                     setSelectedService(null);
                     onSpeak("Membatalkan berkas");
@@ -558,14 +573,15 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
                   Batal
                 </button>
                 <button
-                  type="submit"
+                  type="submit" disabled={saving || uploadProgress !== null || uploadFailed}
                   className="px-6 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition flex items-center gap-1"
                   id="btn-submit-form"
                 >
                   <LucideIcons.Send className="w-3.5 h-3.5" />
-                  Kirim Permohonan Berkas
+                  {saving ? 'Mengirim…' : 'Kirim Permohonan Berkas'}
                 </button>
               </div>
+              </fieldset>
             </form>
           )}
         </div>

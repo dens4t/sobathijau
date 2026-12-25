@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Activity, ExternalLink, CheckCircle2, XCircle, Info, Loader2, FileText, Search, MapPinned, ArrowRight } from 'lucide-react';
+import { X, Activity, ExternalLink, CheckCircle2, XCircle, Info, Loader2, MapPinned, ArrowRight } from 'lucide-react';
 import { useStore } from './store/useStore';
 import type { Submission } from './types';
 import { nowSql, createTimeline } from './lib/timeline';
@@ -32,9 +32,11 @@ const LoadingBlock: React.FC<{ label: string; height?: string }> = ({ label, hei
   </div>
 );
 
+const publicSubmissions: Submission[] = [];
+
 export default function App() {
   const {
-    initStore, isInitialized, services, submissions, locations, categories, networkLinks,
+    initStore, isInitialized, services, locations, categories, networkLinks,
     addSubmission, activityLogs, refreshActivityLogs, carouselSlides, siteMetrics, accessibility
   } = useStore();
 
@@ -73,13 +75,15 @@ export default function App() {
   const handleAdminLogout = async () => {
     try {
       await api.logout();
+      addToast('Anda telah keluar dari panel admin.', 'info');
+    } catch {
+      addToast('Anda keluar dari perangkat ini. Pencabutan sesi di server belum terkonfirmasi.', 'error');
     } finally {
       sessionStorage.removeItem('sh_admin_auth');
       sessionStorage.removeItem('sh_admin_token');
       useStore.setState({ submissions: [], notifications: [], activityLogs: [] });
       setIsAuthenticated(false);
       navigateTo('/admin/login');
-      addToast('Anda telah keluar dari panel admin.', 'info');
     }
   };
 
@@ -112,10 +116,10 @@ export default function App() {
 
   useEffect(() => {
     // Saat masuk portal admin: muat data berkas penuh (NIK/kontak) via endpoint ber-token.
-    if (portal === 'admin') {
-      useStore.getState().loadFullSubmissions().catch(() => {});
+    if (portal === 'admin' && isInitialized) {
+      useStore.getState().loadFullSubmissions().catch(() => addToast('Gagal memuat berkas dan log. Muat ulang halaman.', 'error'));
     }
-  }, [portal]);
+  }, [portal, isInitialized]);
 
   useEffect(() => {
     initStore().catch(() => addToast('Server tidak aktif. Data tidak dapat dimuat. Muat ulang setelah server menyala.', 'info'));
@@ -349,7 +353,7 @@ export default function App() {
               </div>
               <div className="p-4 bg-stone-50 border-t flex items-center justify-between text-[11px]">
                 <span className="text-stone-400 font-mono text-[9px]">TOTAL LOGS: {activityLogs.length} REC</span>
-                <button onClick={() => { refreshActivityLogs(); addToast('Log aktivitas diperbarui.', 'info'); }} className="text-stone-500 hover:text-emerald-500 font-bold transition">Segarkan Log</button>
+                <button onClick={() => { refreshActivityLogs().then(() => addToast('Log aktivitas diperbarui.', 'info')).catch(() => addToast('Gagal memuat log.', 'error')); }} className="text-stone-500 hover:text-emerald-500 font-bold transition">Segarkan Log</button>
               </div>
             </motion.div>
           </div>
@@ -394,6 +398,9 @@ export default function App() {
                           <button onClick={() => changeTab('lacak')} className="px-5 py-3 bg-white hover:bg-slate-50 text-[#1B4332] font-bold rounded-xl text-sm border border-slate-200 transition">
                             Lacak berkas
                           </button>
+                          <button onClick={() => changeTab('peta')} className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-emerald-800 hover:underline">
+                            <MapPinned className="size-4" /> Lihat peta
+                          </button>
                         </div>
                       </div>
                       <div className="rounded-2xl bg-[#edf5f0] border border-emerald-100/80 p-6 md:p-8">
@@ -402,26 +409,6 @@ export default function App() {
                           <span className="text-4xl md:text-5xl font-black tracking-tight text-[#1B4332]">{(siteMetrics.find(m => m.key === 'iklh') || { value: '—' }).value}</span>
                           <span className="mb-1 text-[10px] font-bold text-emerald-800 bg-white/80 px-2.5 py-1 rounded-full">{(siteMetrics.find(m => m.key === 'iklh') || { label: '—' }).label}</span>
                         </div>
-                      </div>
-                    </section>
-
-                    <section aria-labelledby="quick-actions-title">
-                      <div className="mb-5">
-                        <h2 id="quick-actions-title" className="text-xl font-black tracking-tight text-[#163c2e]">Apa yang ingin Anda lakukan?</h2>
-                        <p className="mt-1 text-sm text-slate-500">Pilih jalur yang sesuai dengan kebutuhan Anda.</p>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {[
-                          { title: 'Ajukan layanan', description: 'Pilih layanan dan isi formulir secara online.', icon: FileText, tab: 'layanan' },
-                          { title: 'Lacak berkas', description: 'Periksa status terbaru dengan kode pelacakan.', icon: Search, tab: 'lacak' },
-                          { title: 'Lihat peta', description: 'Temukan fasilitas lingkungan di sekitar Anda.', icon: MapPinned, tab: 'peta' },
-                        ].map(({ title, description, icon: Icon, tab }) => (
-                          <button key={tab} onClick={() => changeTab(tab)} className="group p-5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-300 hover:shadow-sm transition text-left">
-                            <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center mb-4"><Icon className="w-5 h-5" /></span>
-                            <span className="block text-sm font-bold text-slate-900">{title}</span>
-                            <span className="block text-xs text-slate-500 leading-relaxed mt-1">{description}</span>
-                          </button>
-                        ))}
                       </div>
                     </section>
 
@@ -446,7 +433,7 @@ export default function App() {
                 )}
 
                 {activeTab === 'layanan' && (
-                  <LayananKami services={services} onSubmitForm={(service, data) => {
+                  <LayananKami services={services} onSubmitForm={async (service, data) => {
                     const { __code, __applicantName, ...formOnly } = data as Record<string, unknown>;
                     const now = nowSql();
                     const newSub: Submission = {
@@ -459,14 +446,14 @@ export default function App() {
                       submittedAt: now,
                       timeline: createTimeline(now)
                     };
-                    addSubmission(newSub);
+                    await addSubmission(newSub);
                     addToast(`Permohonan ${service.name} berhasil dikirim! Kode: ${__code}`, 'success');
                     speakText(`Permohonan ${service.name} berhasil dikirim. Kode pelacakan ${__code}`);
                   }} onSpeak={speakText} />
                 )}
 
                 {activeTab === 'lacak' && (
-                  <TrackingSobat submissions={submissions} initialSearchCode={trackSearchCode} onSpeak={speakText} />
+                  <TrackingSobat submissions={publicSubmissions} initialSearchCode={trackSearchCode} onSpeak={speakText} />
                 )}
 
                 {activeTab === 'asisten' && (

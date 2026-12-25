@@ -13,7 +13,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 interface AdminPanelProps {
   submissions: Submission[];
   replyTemplates: ReplyTemplate[];
-  onUpdateStatus: (id: string, newStatus: SubmissionStatus, adminNote?: string) => void;
+  onUpdateStatus: (id: string, newStatus: SubmissionStatus, adminNote?: string) => Promise<boolean>;
   onDeleteSubmission: (id: string) => void;
   onSpeak: (text: string) => void;
 }
@@ -126,10 +126,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     ? 'Berkas dikembalikan/ditolak: mohon periksa kembali dan ajukan ulang.'
     : 'Status berkas diperbarui menjadi '.concat(newStatus.replace('_', ' ')).concat('.');
 
-  const saveStatusChange = () => {
+  const [saving, setSaving] = useState(false);
+  const saveStatusChange = async () => {
     if (!selectedSubId) return;
 
-    onUpdateStatus(selectedSubId, newStatus, adminNotes);
+    setSaving(true);
+    const saved = await onUpdateStatus(selectedSubId, newStatus, adminNotes);
+    setSaving(false);
+    if (!saved) return;
     onSpeak(`Status berkas ${selectedSubId} berhasil diperbarui menjadi ${newStatus.replace('_', ' ')}.`);
     setSelectedSubId(null);
     setAdminNotes('');
@@ -286,7 +290,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={saveStatusChange} className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-xs transition">Simpan</button>
+                  <button disabled={saving} onClick={saveStatusChange} className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg text-xs transition">Simpan</button>
                   <button onClick={() => setSelectedSubId(null)} className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-stone-800 text-slate-700 dark:text-stone-300 font-bold rounded-lg text-xs transition">Batal</button>
                 </div>
               </motion.div>

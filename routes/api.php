@@ -39,6 +39,7 @@ Route::middleware('auth.token')->group(function (): void {
     Route::put('/submissions/{id}/status', [SubmissionController::class, 'updateStatus']);
     Route::delete('/submissions/{id}', [SubmissionController::class, 'destroy']);
 
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::put('/notifications/read-all', [NotificationController::class, 'readAll']);
     Route::put('/notifications/{id}/read', [NotificationController::class, 'read']);
     Route::delete('/notifications', [NotificationController::class, 'destroy']);

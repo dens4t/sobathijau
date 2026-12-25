@@ -168,8 +168,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ adminSubTab, goAdmin, 
                   onUpdateStatus={async (id, status, note) => {
                     try {
                       await updateSubmissionStatus(id, status, note);
+                      return true;
                     } catch (e) {
                       addToast('Gagal memperbarui status. Cek koneksi dan coba lagi.', 'error');
+                      return false;
                     }
                   }}
                   onDeleteSubmission={async (id) => {
@@ -225,9 +227,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ adminSubTab, goAdmin, 
               ) : (
                 <FormCreator 
                   onSave={async (newService) => {
-                    try { await addService(newService); } catch (e) { addToast('Gagal menerbitkan layanan. Cek koneksi dan coba lagi.', 'error'); }
+                    try { await addService(newService); } catch (e) { addToast('Gagal menerbitkan layanan. Cek koneksi dan coba lagi.', 'error'); return false; }
                     goAdmin('layanan');
-                    speakText("Formulir sukses terdaftar di portal pelayanan!");
+                    return true;
                   }} 
                   onSpeak={speakText}
                 />

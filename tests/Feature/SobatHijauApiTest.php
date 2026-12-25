@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ReplyTemplate;
+use App\Models\Submission;
 use App\Models\User;
 use App\Services\DlhFeed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,6 +18,8 @@ final class SobatHijauApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['sobat.admin_email' => null, 'sobat.admin_password' => null]);
+        Storage::fake('local');
         $this->seed();
 
         User::factory()->create([
@@ -34,17 +37,6 @@ final class SobatHijauApiTest extends TestCase
     }
 
     private string $adminToken;
-
-    protected function tearDown(): void
-    {
-        // Bersihkan berkas uji upload agar tidak mengotori run berikutnya.
-        Storage::disk('local')->deleteDirectory('uploads');
-        foreach (glob(storage_path('app/uploads/*')) ?: [] as $f) {
-            @unlink($f);
-        }
-
-        parent::tearDown();
-    }
 
     /** Buat berkas uji via API (server memaksa status/timeline sendiri). */
     protected function createSubmission(string $id, array $formData = []): void
@@ -561,6 +553,21 @@ final class SobatHijauApiTest extends TestCase
 
         $this->seed();
         $this->assertDatabaseCount('submissions', 0);
+    }
+
+    public function test_demo_rows_are_preserved_but_excluded_from_operations(): void
+    {
+        $this->createSubmission('SH-MG-2026-001');
+        $this->createSubmission('SH-MG-TEST-002');
+        Submission::query()->update(['serviceId' => 'magang']);
+        $this->assertDatabaseCount('submissions', 2);
+        $this->getJson('/api/submissions')->assertJsonCount(1)->assertJsonPath('0.id', 'SH-MG-TEST-002');
+        $this->getJson('/api/track/SH-MG-2026-001')->assertNotFound();
+        $this->assertStringNotContainsString('SH-MG-2026-001', $this->get('/api/export/submissions/csv')->getContent());
+        $this->putJson('/api/submissions/SH-MG-TEST-002/status', ['status' => 'VERIFIKASI_ADMIN'])->assertOk();
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('count', 1);
+        $this->putJson('/api/notifications/read-all')->assertOk();
+        $this->getJson('/api/notifications/unread-count')->assertJsonPath('count', 0);
     }
 
     public function test_bootstrap_includes_magang(): void

@@ -109,16 +109,16 @@ export const TrackingSobat: React.FC<TrackingSobatProps> = ({ submissions, initi
         <div className="bg-white dark:bg-stone-900 p-8 rounded-2xl border border-emerald-100 dark:border-stone-800 text-slate-850 shadow-sm text-center mb-8">
         <h3 className="text-lg font-bold text-[#1B4332] dark:text-emerald-400 tracking-tight mb-2">Lacak Kemajuan Berkas Permohonan Pelayanan DLH</h3>
         <p className="text-xs text-slate-500 dark:text-stone-400 max-w-lg mx-auto mb-6">
-          Masukkan kode pelacakan yang Anda terima setelah mengirim formulir. Format kode: SH-2026-XXXXX.
+          Masukkan kode pelacakan yang Anda terima setelah mengirim formulir.
         </p>
 
-        <form onSubmit={handleSearch} className="max-w-md mx-auto flex gap-2">
+        <form onSubmit={handleSearch} className="max-w-md mx-auto flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={searchCode}
             onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Ketik Kode: SH-2026-XXXXX"
-            className="flex-1 px-4 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl bg-[#F9FBFA] hover:bg-slate-50 dark:bg-stone-850 border border-emerald-100 dark:border-stone-700 text-[#1B4332] dark:text-stone-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#2D6A4F] transition"
+            aria-label="Kode pelacakan" placeholder="Kode pelacakan"
+            className="min-w-0 flex-1 px-4 py-3 text-xs font-semibold uppercase tracking-wider rounded-xl bg-[#F9FBFA] hover:bg-slate-50 dark:bg-stone-850 border border-emerald-100 dark:border-stone-700 text-[#1B4332] dark:text-stone-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#2D6A4F] transition"
             id="tracking-search-input"
           />
           <button

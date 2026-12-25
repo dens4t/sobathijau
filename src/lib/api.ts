@@ -1,6 +1,6 @@
 import { AppNotification, CarouselSlide, GeoCategory, GeoLocation, NetworkLink, ReplyTemplate, ServiceTemplate, SiteMetric, Submission, SubmissionStatus } from '../types';
 
-const json = { 'Content-Type': 'application/json' };
+const json = { Accept: 'application/json', 'Content-Type': 'application/json' };
 const token = () => sessionStorage.getItem('sh_admin_token');
 
 export const handleUnauthorizedResponse = (response: Response): void => {
@@ -32,6 +32,7 @@ export const api = {
   bootstrap: () => call<{ services: ServiceTemplate[]; submissions: Submission[]; notifications: AppNotification[]; activityLogs: any[]; locations: GeoLocation[]; categories: GeoCategory[]; networkLinks: NetworkLink[]; carouselSlides: CarouselSlide[]; siteMetrics: SiteMetric[]; replyTemplates: ReplyTemplate[]; assistantQuestions: string[] }>('/bootstrap'),
   track: (id: string) => call<Submission>(`/track/${encodeURIComponent(id)}`),
   getActivityLogs: () => call<{ id: string; action: string; timestamp: string; iconType: string }[]>('/activity-logs'),
+  getUnreadCount: () => call<{ count: number }>('/notifications/unread-count'),
   getSubmissions: () => call<Submission[]>('/submissions'),
   login: (email: string, password: string) => call<{ token: string; name: string }>('/login', { method: 'POST', headers: json, body: JSON.stringify({ email, password }) }),
   logout: () => call<{ ok: true }>('/logout', { method: 'POST' }),
@@ -41,7 +42,7 @@ export const api = {
   updateService: (service: ServiceTemplate) => call<ServiceTemplate>(`/services/${service.id}`, { method: 'PUT', headers: json, body: JSON.stringify(service) }),
   deleteService: (id: string) => call<{ ok: true }>(`/services/${id}`, { method: 'DELETE' }),
   addSubmission: (submission: Submission) => call<Submission>('/submissions', { method: 'POST', headers: json, body: JSON.stringify(submission) }),
-  updateStatus: (id: string, status: SubmissionStatus, adminNote?: string) => call<{ submission: Submission; notification: AppNotification }>(`/submissions/${id}/status`, { method: 'PUT', headers: json, body: JSON.stringify({ status, adminNote }) }),
+  updateStatus: (id: string, status: SubmissionStatus, adminNote?: string) => call<{ submission: Submission; notification: AppNotification }>(`/submissions/${id}/status`, { method: 'PUT', headers: json, body: JSON.stringify({ status, adminNote: adminNote?.trim() || undefined }) }),
   deleteSubmission: (id: string) => call<{ ok: true }>(`/submissions/${id}`, { method: 'DELETE' }),
   setNotificationRead: (id: string) => call<AppNotification>(`/notifications/${id}/read`, { method: 'PUT' }),
   markAllRead: () => call<AppNotification[]>('/notifications/read-all', { method: 'PUT' }),

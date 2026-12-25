@@ -15,7 +15,7 @@ import {
 import { ServiceTemplate, FieldDefinition, FieldType } from '../types';
 
 interface FormCreatorProps {
-  onSave: (newService: ServiceTemplate) => void;
+  onSave: (newService: ServiceTemplate) => Promise<boolean>;
   onSpeak: (text: string) => void;
 }
 
@@ -112,13 +112,14 @@ export const FormCreator: React.FC<FormCreatorProps> = ({ onSave, onSpeak }) => 
     onSpeak(`Field ${newLabel} ditambahkan`);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!name.trim()) { setMessage({ type: 'error', text: 'Nama layanan wajib diisi.' }); return; }
     if (!description.trim()) { setMessage({ type: 'error', text: 'Deskripsi wajib diisi.' }); return; }
     if (!externalUrl.trim() && fields.length === 0) { setMessage({ type: 'error', text: 'Minimal satu field — atau isi URL Eksternal untuk layanan redirect.' }); return; }
 
     const id = 'custom-' + name.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, '-');
-    onSave({ id, name, description, category, icon, fields, isCustom: true, createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16), externalUrl: externalUrl.trim() || undefined, externalNote: externalNote.trim() || undefined });
+    const saved = await onSave({ id, name, description, category, icon, fields, isCustom: true, createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16), externalUrl: externalUrl.trim() || undefined, externalNote: externalNote.trim() || undefined });
+    if (!saved) return;
     setMessage({ type: 'success', text: `"${name}" berhasil diterbitkan!` });
     setName(''); setDescription(''); setCategory('Izin & Rekomendasi'); setIcon('FileText'); setExternalUrl(''); setExternalNote('');
     setFields([
