@@ -570,6 +570,16 @@ final class SobatHijauApiTest extends TestCase
         $this->getJson('/api/notifications/unread-count')->assertJsonPath('count', 0);
     }
 
+    public function test_submission_retry_is_idempotent(): void
+    {
+        $data = ['id' => 'SH-RETRY', 'serviceId' => 'magang', 'serviceName' => 'Magang', 'applicantName' => 'Test'];
+        $this->postJson('/api/submissions', $data)->assertCreated();
+        $this->postJson('/api/submissions', $data)->assertOk()->assertExactJson(['id' => 'SH-RETRY']);
+        $this->postJson('/api/submissions', $data + ['formData' => ['x' => 'changed']])->assertStatus(409);
+        $this->assertDatabaseCount('submissions', 1);
+        $this->assertDatabaseCount('activity_logs', 1);
+    }
+
     public function test_bootstrap_includes_magang(): void
     {
         $resp = $this->getJson('/api/bootstrap');

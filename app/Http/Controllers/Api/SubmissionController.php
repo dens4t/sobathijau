@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\AppNotification;
 use App\Models\Submission;
+use App\Support\ActivityLogger;
 use App\Support\Timeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,8 +30,7 @@ final class SubmissionController extends ResourceController
             'submittedAt' => 'nullable|string',
         ]);
 
-        $sub = Submission::create([
-            'id' => $data['id'],
+        $sub = Submission::firstOrCreate(['id' => $data['id']], [
             'serviceId' => $data['serviceId'],
             'serviceName' => $data['serviceName'],
             'applicantName' => $data['applicantName'],
@@ -40,7 +40,17 @@ final class SubmissionController extends ResourceController
             'timeline' => Timeline::build(Timeline::now()),
         ]);
 
-        \App\Support\ActivityLogger::log('Berkas masuk: '.$sub->id.' ('.$sub->serviceName.')', 'info');
+        if (! $sub->wasRecentlyCreated) {
+            $sameRequest = $sub->serviceId === $data['serviceId']
+                && $sub->serviceName === $data['serviceName']
+                && $sub->applicantName === $data['applicantName']
+                && $sub->formData === ($data['formData'] ?? []);
+            abort_unless($sameRequest, 409, 'Kode sudah digunakan untuk pengajuan lain.');
+
+            return response()->json(['id' => $sub->id]);
+        }
+
+        ActivityLogger::log('Berkas masuk: '.$sub->id.' ('.$sub->serviceName.')', 'info');
 
         return response()->json($sub, 201);
     }
@@ -86,7 +96,7 @@ final class SubmissionController extends ResourceController
             'isRead' => false,
         ]);
 
-        \App\Support\ActivityLogger::log('Status '.$sub->id.' → '.$status, $status === 'SELESAI' ? 'success' : 'info');
+        ActivityLogger::log('Status '.$sub->id.' → '.$status, $status === 'SELESAI' ? 'success' : 'info');
 
         return response()->json(['submission' => $sub->fresh(), 'notification' => $notification]);
     }

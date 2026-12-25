@@ -19,6 +19,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('ALL');
+  const pendingCode = React.useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [uploadFailed, setUploadFailed] = useState(false);
@@ -38,6 +39,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
   });
 
   const selectService = (service: ServiceTemplate) => {
+    pendingCode.current = null;
     setSubmitError('');
     setUploadFailed(false);
     if (service.externalUrl) {
@@ -135,8 +137,9 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
       return;
     }
 
-    const code = `SH-${new Date().getFullYear()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0').toUpperCase()}`;
+    const code = pendingCode.current ?? `SH-${new Date().getFullYear()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0').toUpperCase()}`;
     const applicantName = formData.nama_pemohon || formData.nama_organisasi || formData.nama_instansi || formData.nama_pelapor || 'Pemohon Sobat Hijau';
+    pendingCode.current = code;
     setSaving(true);
     setSubmitError('');
     try {
@@ -147,7 +150,7 @@ export const LayananKami: React.FC<LayananKamiProps> = ({ services, onSubmitForm
         __code: code,
       });
     } catch {
-      setSubmitError('Pengiriman belum terkonfirmasi. Periksa koneksi dan coba lagi.');
+      setSubmitError(`Pengiriman belum terkonfirmasi. Cek kode ${code} di menu Lacak atau coba kirim ulang dengan data yang sama.`);
       return;
     } finally {
       setSaving(false);
